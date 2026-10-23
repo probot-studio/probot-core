@@ -180,7 +180,8 @@ documented in the PR.
 - **WiFi.** 2.4 GHz channels 1-13 only; channel plan defaults are 1/6/11. Do not make
   automatic channel selection default: it stacks simultaneously booted robots on one channel.
 - **Pins.** Battery ADC pins must be ADC1 (GPIO1-10 on the S3); ADC2 does not work with WiFi.
-  The library claims the I2C bus for INA battery sensing, so user code must not share it.
+  INA battery sensing starts `Wire` on SDA 1 / SCL 2 by default (the Pulse J3 header); user
+  code may share the bus but must use the same pins (see the README note).
 
 ## Documentation to update with public changes
 
