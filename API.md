@@ -312,7 +312,7 @@ zamanı · **E4xx** protokol/HTTP (E409, HTTP 409'un karşılığıdır).
 | PB-E102 | Derleme | `PROBOT_WIFI_AP_CHANNEL` eksik ya da 1-13 dışında |
 | PB-E103 | Derleme | SSID uzunluk kuralları (MAC ekiyle ≤25, eksiz ≤32) |
 | PB-E104 | Derleme | Batarya ADC konfigürasyonu geçersiz — pin ADC1 dışında (S3'te GPIO1-10 şart; ADC2 WiFi açıkken çalışmaz) ya da bölücü dirençleri (`_R_TOP_K`/`_R_BOT_K`) eksik |
-| PB-E105 | Derleme | Batarya kaynak çakışması/geçersiz seçim — hem `PROBOT_BATTERY_ADC_PIN` hem `PROBOT_BATTERY_INA` tanımlı; ya da `_INA` 219/226 değil; ya da `_TRIM` 0.5-2.0 dışında |
+| PB-E105 | Derleme | Batarya kaynak çakışması/geçersiz seçim: hem `PROBOT_BATTERY_ADC_PIN` hem `PROBOT_BATTERY_INA` tanımlı; ya da `_INA` 219/226 değil; ya da `_TRIM` 0.5-2.0 dışında; ya da INA I2C pinleri (`_INA_SDA` / `_SCL`, varsayılan 1 / 2) yarım tanımlı, aynı ya da `PROBOT_ESTOP_ENABLE_PIN`, `PROBOT_RSL_PIN`, `NEOPIXEL_PIN` (varsayılan 3) ile çakışıyor |
 | PB-E106 | Derleme | `redefinition of void robotInit()` / `robotEnd()`: 0.3.x hook'ları 0.4.0'da kaldırıldı; kurulum kodunu HEM `teleopInit()` HEM `autonomousInit()`'e, güvenli durdurmayı HEM `teleopStop()` HEM `autonomousStop()`'a (ortak `stopMotors()`) taşıyın. init artık START'ta değil INIT'te çalışır: hareket ve başlangıç zamanı (`millis()`) `*Start()`'a |
 | PB-E111 | Derleme | Arduino-ESP32 core 3.1.0'dan eski (ESP-IDF 5.3 altı). Boards Manager'dan "esp32" core'unu güncelleyin; PlatformIO'da 3.1+ getiren bir platform kullanın |
 | PB-E201 | Bağlama | Zorunlu hook tanımsız: `` undefined reference to `_Z10teleopLoopv' `` vb. (bağlayıcı adı karışık yazar). Dördü de tanımlanmalı; stop hook'u yalnız o mod motor sürmüyorsa boş olabilir, yoksa motorlar STOP/e-stop sonrası döner |
