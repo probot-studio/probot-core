@@ -184,7 +184,8 @@ namespace probot::driverstation::esp32 {
       esp_wifi_set_country(&country);
 #endif
       WiFi.softAP(ssid.c_str(), pw, channel_);
-      esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20);
+      // WIFI_BW20 exists since ESP-IDF 5.3; 6.0 (core 4.x) removed WIFI_BW_HT20.
+      esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW20);
       esp_wifi_set_ps(WIFI_PS_NONE);
       // The TX power API quantizes downward: requesting 19.5 dBm (=78)
       // actually yields 18 dBm; any request >= 80 yields the true API
@@ -537,6 +538,13 @@ namespace probot::driverstation::esp32 {
       return getPeerIP(httpd_req_to_sockfd(req), out, out_len);
     }
 
+    // ::ffff:a.b.c.d. Compared byte by byte because lwip's
+    // IN6_IS_ADDR_V4MAPPED is missing in Arduino-ESP32 core 3.1.
+    static bool isV4MappedIPv6(const uint8_t* a) {
+      for (int i = 0; i < 10; i++) if (a[i] != 0) return false;
+      return a[10] == 0xff && a[11] == 0xff;
+    }
+
     static bool getPeerIP(int sockfd, char* out, size_t out_len) {
       struct sockaddr_in6 addr;
       socklen_t addr_len = sizeof(addr);
@@ -545,7 +553,7 @@ namespace probot::driverstation::esp32 {
         return false;
       }
       // IPv4-mapped IPv6: extract the IPv4 part
-      if (addr.sin6_family == AF_INET6 && IN6_IS_ADDR_V4MAPPED(&addr.sin6_addr)) {
+      if (addr.sin6_family == AF_INET6 && isV4MappedIPv6(addr.sin6_addr.s6_addr)) {
         struct in_addr v4;
         memcpy(&v4, &addr.sin6_addr.s6_addr[12], 4);
         inet_ntop(AF_INET, &v4, out, out_len);
