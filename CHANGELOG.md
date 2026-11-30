@@ -40,9 +40,16 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   tanımlanmazsa çalışma anında boş sayılır.
   A sketch that still defines `robotInit()` or `robotEnd()` now fails to
   compile with PB-E106 instead of building and silently never calling them.
+  Upgrading from 0.3: robotEnd()'s stop code goes into BOTH teleopStop() and
+  autonomousStop(), because autonomousStop() is now the only call on STOP,
+  auto expiry, DS timeout and e-stop during auto.
 - **INIT ve START ayrıştı.** INIT ilgili `init()`i bir kez ve `initLoop()`u
   sürekli çalıştırır; robot input'u nötr ve RSL sabit kalır. START ilgili
   `start()`ı bir kez çalıştırıp RUN döngüsüne girer.
+  Upgrading from 0.3: autonomousInit()/teleopInit() used to run at START and
+  now run at INIT. Code there that drives actuators or takes a start
+  timestamp must move to autonomousStart()/teleopStart(); otherwise the robot
+  moves during INIT, with the RSL showing idle, and the auto timer is skewed.
 - **Auto → TeleOp otomatik çalışma geçişi kalktı.** Auto süresi RUN girişinde
   başlar; bitince `autonomousStop()` çağrılır, TeleOp önseçilir ve
   `TRANSITION` fazında yeni bir INIT beklenir.
