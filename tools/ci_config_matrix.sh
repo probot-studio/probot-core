@@ -60,7 +60,8 @@ void autonomousLoop() {}
 void autonomousStop() {}
 void teleopLoop() {}
 void teleopStop() {}" >/dev/null
-printf '#include <probot.h>\nvoid helper() { probot::println("x"); }\n' > "$WORK/sk/TwoTU/helper.cpp"
+# Every unit that includes probot.h needs the WiFi config (PB-E101/E102), as in 0.3.
+printf '%s\nvoid helper() { probot::println("x"); }\n' "$MIN" > "$WORK/sk/TwoTU/helper.cpp"
 pos two-translation-units-b "$WORK/sk/TwoTU" ""
 
 neg adc-pin-adc2   "$JT" "-DPROBOT_BATTERY_ADC_PIN=15 -DPROBOT_BATTERY_R_TOP_K=30 -DPROBOT_BATTERY_R_BOT_K=7.5" "PB-E104"

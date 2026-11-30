@@ -281,7 +281,7 @@ namespace detail {
       g_currentA = currentSample(false, 0.0f); // a failed read must not leave a stale current
       return false;
     }
-    float a;
+    float a = 0.0f; // silences -Wmaybe-uninitialized; unread when ok is false
     bool ok = inaCurrentAmps(a);
     g_currentA = currentSample(ok, a);
     out = v;
