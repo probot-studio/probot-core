@@ -25,6 +25,10 @@ TEST_EXTRA_SOURCES :=
 
 # Common flags
 EXTRA_FLAGS_COMMON := -DESP32S3 -DARDUINO_USB_MODE=1
+# Extra configuration for one build (e.g. EXTRA_FLAGS=-DPROBOT_BATTERY_INA=226)
+# and a suffix that keeps its build directory apart (BUILD_TAG=-ina).
+EXTRA_FLAGS ?=
+BUILD_TAG ?=
 
 # Example-specific extra flags (function)
 example_flags = $(if $(filter LoopPeriodStress,$(notdir $(1))),-DPROBOT_CLM_NOLOG=1 -DPROBOT_SCHED_NOLOG=1,)
@@ -64,9 +68,9 @@ _build_single:
 	$(PYTHON) $(VERSION_SYNC_SCRIPT)
 	$(ARDUINO_CLI) compile --fqbn $(FQBN) --warnings all \
 	  --library $(CURDIR) \
-	  --build-path $(BUILD_DIR_BASE)/$(EXAMPLE) \
-	  --build-property compiler.cpp.extra_flags="$(EXTRA_FLAGS_COMMON) $(call example_flags,$(EXAMPLE))" \
-	  --build-property compiler.c.extra_flags="$(EXTRA_FLAGS_COMMON) $(call example_flags,$(EXAMPLE))" \
+	  --build-path $(BUILD_DIR_BASE)/$(EXAMPLE)$(BUILD_TAG) \
+	  --build-property compiler.cpp.extra_flags="$(EXTRA_FLAGS_COMMON) $(EXTRA_FLAGS) $(call example_flags,$(EXAMPLE))" \
+	  --build-property compiler.c.extra_flags="$(EXTRA_FLAGS_COMMON) $(EXTRA_FLAGS) $(call example_flags,$(EXAMPLE))" \
 	  $(EXAMPLES_DIR)/$(EXAMPLE)
 
 upload: build
