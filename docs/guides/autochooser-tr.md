@@ -12,7 +12,7 @@ Tek bir otonomunuz varsa katalog kaydetmeyin: `autonomousInit()`, `autonomousSta
 | `autonomousInit()` / `autonomousInitLoop()` | DS'te **INIT** | Tüm rutinler için ortak hazırlık. Robot INIT'te hareket etmez. |
 | Rutinin `start` fonksiyonu | **Start** anında bir kez | `autonomousStart()` yerine: sayaçları sıfırla, hareketi başlat. |
 | Rutinin `loop` fonksiyonu | Koşu boyunca her turda | `autonomousLoop()` yerine: adım adım ilerle, kısa sürede dön. |
-| `autonomousStop()` | Her çıkışta (süre sonu, Stop, timeout, E-stop) | Motorları durdurmak. |
+| `autonomousStop()` | INIT/RUN'dan her çıkışta (süre sonu, Stop, E-stop; bağlantı kopması yalnız `PROBOT_DS_TIMEOUT_FORCE_STOP=1` iken) | Motorları durdurmak. |
 
 Katalog kayıtlıyken `autonomousStart()` ve `autonomousLoop()` çağrılmaz; seçili rutinin `start` ve `loop` fonksiyonları çalışır. `autonomousLoop()` ve `autonomousStop()` yine de tanımlanmalıdır (kütüphanenin zorunlu hook'larıdır).
 

@@ -468,8 +468,7 @@ namespace probot::driverstation::esp32 {
       // Battery as fixed-point decivolts — float printf support varies by
       // libc build, and a dropped %f would corrupt the whole JSON frame.
       unsigned battDv = batteryDecivolts(s);
-      const auto autos = probot::autonomous::registry().snapshot();
-      const char* autoSel = autos.selectedId();
+      const auto autos = probot::autonomous::registry().selectionState();
       int n = snprintf(out, out_size,
         "{\"status\":%u,\"phase\":%u,\"selectedMode\":\"%s\",\"autoPeriodSeconds\":%d,"
         "\"autoRemainingMs\":%u,\"batt\":%u.%u,\"rssi\":%d,\"up\":%lu,\"heap\":%lu,\"dm\":%s,"
@@ -489,9 +488,9 @@ namespace probot::driverstation::esp32 {
         joyAge,
         (long)diag::g_sta_count,
         (unsigned)diag::g_last_disc_reason,
-        autos.inUse() ? "true" : "false",
-        autos.error != probot::autonomous::RegistrationError::NONE ? "true" : "false",
-        autoSel ? autoSel : "");
+        autos.inUse ? "true" : "false",
+        autos.error ? "true" : "false",
+        autos.selectedId);
       if (n < 0) return 0;
       return ((size_t)n >= out_size) ? out_size - 1 : (size_t)n;
     }
@@ -979,8 +978,7 @@ namespace probot::driverstation::esp32 {
 
       auto s = ds->_rs.read();
       unsigned battDv = batteryDecivolts(s);
-      const auto autos = probot::autonomous::registry().snapshot();
-      const char* autoSel = autos.selectedId();
+      const auto autos = probot::autonomous::registry().selectionState();
       char buf[288];
       snprintf(buf, sizeof(buf),
                "{\"status\":%u,\"phase\":%u,\"selectedMode\":\"%s\",\"autoPeriodSeconds\":%d,\"autoRemainingMs\":%u,\"batt\":%u.%u,\"estop\":%s,"
@@ -992,9 +990,9 @@ namespace probot::driverstation::esp32 {
                (unsigned)computeAutoRemainingMs(s, millis()),
                battDv / 10, battDv % 10,
                __atomic_load_n(&probot::robot::g_estop_latched, __ATOMIC_SEQ_CST) ? "true" : "false",
-               autos.inUse() ? "true" : "false",
-               autos.error != probot::autonomous::RegistrationError::NONE ? "true" : "false",
-               autoSel ? autoSel : "");
+               autos.inUse ? "true" : "false",
+               autos.error ? "true" : "false",
+               autos.selectedId);
 
       httpd_resp_set_type(req, "application/json");
       httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);

@@ -310,3 +310,103 @@ TEST_CASE(autonomous_selection_is_accepted_only_outside_a_run){
   // A STOP request still pending while the run phase is visible.
   EXPECT_TRUE(!canAcceptAutoSelect(Phase::AUTO_RUN, Status::STOP));
 }
+
+TEST_CASE(autonomous_registration_outside_configure_is_refused_without_side_effects){
+  auto& registry = leftRightCatalog();
+  EXPECT_TRUE(registry.select("right"));
+  EXPECT_TRUE(!registry.registrationOpen());
+  // e.g. a sketch that registers in autonomousInit(): refused, catalog intact
+  EXPECT_TRUE(!registry.addRoutine("late", "Geç kayıt", leftStart, leftLoop));
+  EXPECT_TRUE(!registry.addRoutine("right", "Aynı id", leftStart, leftLoop));
+  auto snap = registry.snapshot();
+  EXPECT_TRUE(snap.count == 2);
+  EXPECT_TRUE(snap.error == pa::RegistrationError::NONE);
+  EXPECT_TRUE(strcmp(snap.selectedId(), "right") == 0);
+  EXPECT_TRUE(registry.beginRun("right") == pa::RunCheck::OK);
+  registry.endRun();
+}
+
+namespace {
+  int sketch_auto_stop = 0;
+  void noHook() {}
+  void sketchAutoStop() { ++sketch_auto_stop; }
+  // The same glue runtime.hpp installs as the autonomous start/loop/stop hooks.
+  void glueStart() { pa::runStartHook(legacyStart); }
+  void glueLoop() { pa::runLoopHook(legacyLoop); }
+  void glueStop() { pa::runStopHook(sketchAutoStop); }
+
+  probot::core::Hooks glueHooks() {
+    return probot::core::Hooks{ noHook, noHook, glueStart, glueLoop, glueStop,
+                                noHook, noHook, noHook, noHook, noHook };
+  }
+}
+
+TEST_CASE(autonomous_routine_runs_and_is_released_when_the_auto_period_expires){
+  using probot::core::OpMode;
+  using probot::core::Stage;
+  resetCounters(); sketch_auto_stop = 0;
+  auto& registry = leftRightCatalog();
+  EXPECT_TRUE(registry.select("right"));
+  probot::robot::StateService rs;
+  probot::core::PhaseMachine m;
+  probot::core::Supervisor sup;
+  const auto h = glueHooks();
+
+  rs.setControl(10, Status::STOP, OpMode::AUTO);
+  m.step(h, sup.update(rs, 10, false), rs, 10);
+  rs.setStatus(20, Status::INIT);
+  m.step(h, sup.update(rs, 20, false), rs, 20);
+  EXPECT_TRUE(registry.beginRun("right") == pa::RunCheck::OK); // DS START gate
+  rs.setStatus(30, Status::START);
+  m.step(h, sup.update(rs, 30, false), rs, 1000);
+  m.step(h, sup.update(rs, 1020, false), rs, 1020);
+  EXPECT_TRUE(rs.read().phase == Phase::AUTO_RUN);
+  EXPECT_TRUE(right_start == 1 && right_loop >= 1);
+  EXPECT_TRUE(left_start == 0 && legacy_start == 0 && legacy_loop == 0);
+  EXPECT_TRUE(strcmp(registry.snapshot().activeId(), "right") == 0);
+
+  rs.setAutoPeriodSeconds(40, 5);
+  m.step(h, sup.update(rs, 7000, false), rs, 7000);
+  EXPECT_TRUE(rs.read().phase == Phase::TRANSITION);
+  EXPECT_TRUE(sketch_auto_stop == 1);
+  EXPECT_TRUE(registry.snapshot().activeId() == nullptr);
+}
+
+TEST_CASE(autonomous_stop_during_init_releases_a_latched_routine){
+  using probot::core::OpMode;
+  using probot::core::Stage;
+  resetCounters(); sketch_auto_stop = 0;
+  auto& registry = leftRightCatalog();
+  probot::robot::StateService rs;
+  probot::core::PhaseMachine m;
+  const auto h = glueHooks();
+
+  m.step(h, {OpMode::AUTO, Stage::INIT}, rs, 10);
+  EXPECT_TRUE(rs.read().phase == Phase::AUTO_INIT);
+  // START accepted (routine latched), STOP arrives before the task enters RUN
+  EXPECT_TRUE(registry.beginRun("left") == pa::RunCheck::OK);
+  m.step(h, {OpMode::AUTO, Stage::STOPPED}, rs, 20);
+  EXPECT_TRUE(rs.read().phase == Phase::STOPPED);
+  EXPECT_TRUE(sketch_auto_stop == 1);
+  EXPECT_TRUE(left_start == 0 && left_loop == 0);
+  EXPECT_TRUE(registry.snapshot().activeId() == nullptr);
+}
+
+TEST_CASE(autonomous_selection_state_matches_the_snapshot){
+  auto& registry = leftRightCatalog();
+  EXPECT_TRUE(registry.select("right"));
+  auto st = registry.selectionState();
+  EXPECT_TRUE(st.inUse && !st.error);
+  EXPECT_TRUE(strcmp(st.selectedId, "right") == 0);
+
+  registry.beginRegistration();
+  registry.finishRegistration();
+  st = registry.selectionState();
+  EXPECT_TRUE(!st.inUse && !st.error && st.selectedId[0] == '\0');
+
+  registry.beginRegistration();
+  EXPECT_TRUE(!registry.addRoutine("bad id", "x", leftStart, leftLoop));
+  registry.finishRegistration();
+  st = registry.selectionState();
+  EXPECT_TRUE(st.inUse && st.error && st.selectedId[0] == '\0');
+}

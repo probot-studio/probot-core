@@ -49,6 +49,14 @@ namespace probot::autonomous {
   // Why START was refused for the selected autonomous routine.
   enum class RunCheck : uint8_t { OK = 0, CATALOG_ERROR, NO_SELECTION, MISMATCH };
 
+  // The three fields the state frames carry, without copying the whole
+  // catalog onto the caller's stack (the DS push task has a small stack).
+  struct SelectionState {
+    bool inUse;
+    bool error;
+    char selectedId[MAX_ID_LENGTH + 1]; // empty when nothing is selected
+  };
+
   struct RoutineView {
     char id[MAX_ID_LENGTH + 1];
     char label[MAX_LABEL_LENGTH + 1];
@@ -76,8 +84,12 @@ namespace probot::autonomous {
 
   class Registry {
   public:
+    // Registration is open only between beginRegistration() and
+    // finishRegistration(), which the runtime wraps around
+    // autonomousConfigure() at boot.
     void beginRegistration() {
       probot::core::MuxGuard guard(_mux);
+      _open = true;
       _count = 0;
       _selected = -1;
       _active = -1;
@@ -89,8 +101,12 @@ namespace probot::autonomous {
     // `start` runs once when the autonomous run STARTs (in place of
     // autonomousStart()); `loop` runs every RUN pass (in place of
     // autonomousLoop()). Returns false and records the first error otherwise.
+    // Outside autonomousConfigure() it returns false and leaves the catalog
+    // untouched: the selection restore and the DS page only see boot-time
+    // registrations, and a running routine must never be replaced.
     bool addRoutine(const char* id, const char* label, Hook start, Hook loop,
                     bool isDefault = false) {
+      if (!registrationOpen()) return false;
       if (!validId(id)) return reject(RegistrationError::INVALID_ID, id);
       if (!validLabel(label)) return reject(RegistrationError::INVALID_LABEL, id);
       if (!start || !loop) return reject(RegistrationError::MISSING_CALLBACK, id);
@@ -121,8 +137,14 @@ namespace probot::autonomous {
 
     void finishRegistration() {
       probot::core::MuxGuard guard(_mux);
+      _open = false;
       _selected = _defaultIndex;
       _active = -1;
+    }
+
+    bool registrationOpen() const {
+      probot::core::MuxGuard guard(_mux);
+      return _open;
     }
 
     bool inUse() const {
@@ -133,6 +155,17 @@ namespace probot::autonomous {
     bool registrationError() const {
       probot::core::MuxGuard guard(_mux);
       return _error != RegistrationError::NONE;
+    }
+
+    SelectionState selectionState() const {
+      probot::core::MuxGuard guard(_mux);
+      SelectionState result{};
+      result.inUse = _count > 0 || _error != RegistrationError::NONE;
+      result.error = _error != RegistrationError::NONE;
+      if (_selected >= 0 && static_cast<size_t>(_selected) < _count) {
+        memcpy(result.selectedId, _routines[_selected].view.id, sizeof(result.selectedId));
+      }
+      return result;
     }
 
     Snapshot snapshot() const {
@@ -289,6 +322,7 @@ namespace probot::autonomous {
     int _defaultIndex = -1;
     RegistrationError _error = RegistrationError::NONE;
     char _errorId[MAX_LABEL_LENGTH + 1] = {};
+    bool _open = false;
   };
 
   inline Registry& registry() {
@@ -296,7 +330,6 @@ namespace probot::autonomous {
     return instance;
   }
 
-  inline void clearRoutines() { registry().beginRegistration(); }
   inline bool addRoutine(const char* id, const char* label, Hook start, Hook loop,
                          bool isDefault = false) {
     return registry().addRoutine(id, label, start, loop, isDefault);
@@ -305,6 +338,16 @@ namespace probot::autonomous {
     return registry().addRoutine(name, start, loop, isDefault);
   }
   inline Snapshot snapshot() { return registry().snapshot(); }
+
+  // Glue behind the runtime's autonomous start/loop/stop hooks (runtime.hpp).
+  // It lives here, free of FreeRTOS, so the host tests drive the same code
+  // through core::PhaseMachine.
+  inline void runStartHook(Hook sketchStart) { registry().dispatchStart(sketchStart); }
+  inline void runLoopHook(Hook sketchLoop) { registry().dispatchLoop(sketchLoop); }
+  inline void runStopHook(Hook sketchStop) {
+    sketchStop();
+    registry().endRun();
+  }
 
   inline bool appendJsonString(char* out, size_t capacity, size_t& used, const char* value) {
     if (!out || !value || used >= capacity) return false;

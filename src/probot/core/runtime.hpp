@@ -97,14 +97,13 @@ namespace probot {
     // autonomousStart()/autonomousLoop(); autonomousInit/InitLoop/Stop stay
     // the sketch's own (shared preparation and the safe stop).
     inline void autonomousStartHook(){
-      probot::autonomous::registry().dispatchStart(::autonomousStart ? &::autonomousStart : &emptyHook);
+      probot::autonomous::runStartHook(::autonomousStart ? &::autonomousStart : &emptyHook);
     }
     inline void autonomousLoopHook(){
-      probot::autonomous::registry().dispatchLoop(&::autonomousLoop);
+      probot::autonomous::runLoopHook(&::autonomousLoop);
     }
     inline void autonomousStopHook(){
-      ::autonomousStop();
-      probot::autonomous::registry().endRun();
+      probot::autonomous::runStopHook(&::autonomousStop);
     }
 
     inline core::Hooks userHooks(){
@@ -149,7 +148,7 @@ namespace probot {
     // ── Emergency stop ──
     inline void estopStopTask(void*){
       OpMode mode = (OpMode)__atomic_load_n(&g_estop_stop_mode, __ATOMIC_SEQ_CST);
-      if (mode == OpMode::AUTO) ::autonomousStop();
+      if (mode == OpMode::AUTO) autonomousStopHook(); // also clears the latched routine
       else ::teleopStop();
       __atomic_store_n(&g_estop_stop_done, 1u, __ATOMIC_SEQ_CST);
       vTaskSuspend(NULL);

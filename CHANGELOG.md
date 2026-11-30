@@ -17,7 +17,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   replace `autonomousStart()`/`autonomousLoop()`; `autonomousInit()` and
   `autonomousStop()` still run. The selection is stored in NVS and restored
   after a reset or brownout (an id missing from the new catalog falls back to
-  the default) and is locked from START until the run ends.
+  the default) and is locked from START until the run ends. Routines can be
+  registered only inside `autonomousConfigure()`.
 - Protocol: `/robotControl?cmd=selectAuto&autoId=<id>`, `GET /getAutoModes`,
   and the `autoChooser`, `autoChooserError`, `selectedAutoId` fields in
   `/getState` and the `S` frame. With a catalog, an autonomous
