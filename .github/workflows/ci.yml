@@ -26,7 +26,7 @@ jobs:
           python-version: '3.x'
 
       - name: Install Arduino CLI
-        if: ${{ env.ACT != 'true' }}
+        if: ${{ env.ACT != 'true' || github.server_url != 'https://github.com' }}
         run: |
           set -euo pipefail
           CLI_VERSION=1.3.1
@@ -47,7 +47,7 @@ jobs:
           arduino-cli version
 
       - name: Configure Arduino CLI
-        if: ${{ env.ACT != 'true' }}
+        if: ${{ env.ACT != 'true' || github.server_url != 'https://github.com' }}
         timeout-minutes: 30
         run: |
           arduino-cli config init --overwrite
@@ -56,17 +56,20 @@ jobs:
           arduino-cli core install esp32:esp32
 
       - name: Install Arduino libraries
-        if: ${{ env.ACT != 'true' }}
+        if: ${{ env.ACT != 'true' || github.server_url != 'https://github.com' }}
         run: |
           arduino-cli lib install "Adafruit NeoPixel"
 
       - name: Show examples
-        if: ${{ env.ACT != 'true' }}
+        if: ${{ env.ACT != 'true' || github.server_url != 'https://github.com' }}
         run: make list
 
       - name: Run tests
         run: |
-          if [ "${ACT:-}" = "true" ]; then
+          # Local `act` runs (ACT=true, github.com server URL) skip the ESP32
+          # toolchain. Other act-based runners, such as a self-hosted Gitea
+          # mirror, also set ACT=true but must still build every example.
+          if [ "${ACT:-}" = "true" ] && [ "${GITHUB_SERVER_URL:-https://github.com}" = "https://github.com" ]; then
             make tests/control_tests
             ./tests/control_tests
           else
