@@ -15,6 +15,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   `IN6_IS_ADDR_V4MAPPED`; the Driver Station checks IPv4-mapped
   addresses itself.
 
+### Changed
+- The declared minimum is now Arduino-ESP32 core 3.1 (ESP-IDF 5.3) in
+  `idf_component.yml` and the README. 0.3.0 did not compile on core 3.0.7
+  either (no `IN6_IS_ADDR_V4MAPPED`), and 0.3.1 does not link there.
+
 ---
 
 ## [0.3.0] — Kooperatif Yaşam Döngüsü + Acil Durdurma
