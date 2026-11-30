@@ -106,7 +106,10 @@ void autonomousConfigure() {
 |---|---|
 | `bool addRoutine(id, label, start, loop, isDefault=false)` | Rutin ekler; geçersizse `false` döner ve katalog hatalı sayılır |
 | `bool addRoutine(name, start, loop, isDefault=false)` | Kısa form: `name` hem id hem görünen ad, **id kurallarına uymalı** |
-| `void clearRoutines()` | Kataloğu (ve kayıt hatasını) temizler |
+
+Kayıt yalnız `autonomousConfigure()` içinde yapılır; başka bir yerden (ör.
+`autonomousInit()` içinden) çağrılan `addRoutine` `false` döner ve kataloğa
+dokunmaz.
 
 - **id:** benzersiz, en fazla **15 karakter**, yalnız ASCII harf, rakam, `-`,
   `_`. **Boşluk ve Türkçe karakter olmaz** (`"Sol Otonom"`, `"SolBaşlangıç"`
