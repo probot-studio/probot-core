@@ -52,6 +52,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   `stop` ve `mode&val=auto|teleop` komutlarını kullanır. `/setAutonomous`/
   `autonomousEnabled` kavramı kaldırıldı; `selectedMode` durum alanı eklendi.
   Mod INIT/RUN sırasında değiştirilemez (409).
+- `cmd=reboot` and `/setChannel` are accepted only when no OpMode is active
+  or pending (and reboot also after an emergency stop); otherwise they
+  return 409 PB-E409. A reboot skips the stop hooks, so a motor driven
+  through its own controller kept running, and a channel switch dropped or
+  moved every client in the middle of a match.
 - E-stop artık `robotEnd()` yerine yalnız INIT/RUN'daki aktif OpMode'un
   `stop()` hook'unu taze task'ta watchdog'lu çalıştırır; STOPPED/TRANSITION'da
   kullanıcı hook'u çağırmaz.

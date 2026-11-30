@@ -804,6 +804,13 @@ namespace probot::driverstation::esp32 {
         return ESP_OK;
       }
       if (strcmp(cmd, "reboot") == 0) {
+        const auto rs = ds->_rs.read();
+        if (!core::canAcceptReboot(rs.phase, rs.status,
+                                   __atomic_load_n(&probot::robot::g_estop_latched, __ATOMIC_SEQ_CST))) {
+          httpd_resp_set_status(req, "409 Conflict");
+          httpd_resp_send(req, "[PB-E409] STOP before rebooting - docs/hatalar#pb-e409", HTTPD_RESP_USE_STRLEN);
+          return ESP_OK;
+        }
         __atomic_store_n(&probot::robot::g_reboot_requested, 1u, __ATOMIC_SEQ_CST);
         httpd_resp_send(req, "REBOOT", HTTPD_RESP_USE_STRLEN);
         return ESP_OK;
@@ -932,6 +939,12 @@ namespace probot::driverstation::esp32 {
       int ch = atoi(chVal);
       if (ch < 0 || ch > 13) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "ch must be 0-13 (0 = auto at boot)");
+        return ESP_OK;
+      }
+      const auto rs = ds->_rs.read();
+      if (!core::canAcceptChannelChange(rs.phase, rs.status)) {
+        httpd_resp_set_status(req, "409 Conflict");
+        httpd_resp_send(req, "[PB-E409] STOP before changing the WiFi channel - docs/hatalar#pb-e409", HTTPD_RESP_USE_STRLEN);
         return ESP_OK;
       }
 

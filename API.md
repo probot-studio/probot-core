@@ -319,7 +319,7 @@ zamanı · **E4xx** protokol/HTTP (E409, HTTP 409'un karşılığıdır).
 | PB-E305 | Çalışma | E-stop'ta `stop()` hook'u `PROBOT_ESTOP_END_MS` içinde dönmedi → çip reboot |
 | PB-E306 | Çalışma | Batarya sensörüne (INA219/INA226) I2C'de ulaşılamıyor — arayüz "Veri yok"a düşer, bağlantı/adres kontrol edin |
 | PB-E309 | Çalışma | Otonom rutin kataloğu reddedildi: bir `addRoutine` kaydı geçersiz (hata kodu ve id seri monitörde, DS'te ve `/getAutoModes`'ta). Otonom Start reddedilir; kaydı düzeltip yeniden yükleyin |
-| PB-E409 | HTTP | Komut geçersiz evrede (409): `mode`/`init`/`start`/`stop`/`selectAuto` evre kuralları; katalog varken otonom Start'ta seçili rutin yok ya da `autoId` robottaki seçimle uyuşmuyor |
+| PB-E409 | HTTP | Komut geçersiz evrede (409): `mode`/`init`/`start`/`stop`/`selectAuto`/`reboot` ve `/setChannel` evre kuralları; katalog varken otonom Start'ta seçili rutin yok ya da `autoId` robottaki seçimle uyuşmuyor |
 
 ## Acil durdurma
 
@@ -362,8 +362,8 @@ yazacaksanız:
 | `/getAutoModes` | GET | gerekli | Rutin kataloğu: `{"supported":b,"registrationError":b,"error":null\|{"code":s,"id":s},"selected":s\|null,"active":s\|null,"modes":[{"id":s,"label":s,"default":b}]}`. `active`: koşuda sabitlenmiş rutin |
 | `/robotControl?cmd=stop` | GET | gerekli | INIT/RUN'dan (ya da kabul edilmiş ama henüz faza yansımamış bir INIT/START'tan) kooperatif stop; diğer durumlarda 409 |
 | `/robotControl?cmd=estop` | GET | gerekli | **Acil durdurma**: kullanıcı task'ı öldürülür, aktif `stop()` watchdog'lu (`PROBOT_ESTOP_END_MS`) çalışır, enable pini kesilir, robot reboot'a kadar kilitlenir |
-| `/robotControl?cmd=reboot` | GET | gerekli | Çipi yeniden başlatır (`ESP.restart()`) — estop kilidini temizlemenin yolu |
-| `/setChannel?ch=N` | GET | gerekli | Kanalı NVS'e kaydet; 1-13 ise CSA ile **canlı** geçiş (zaten o kanaldaysa `live:false`), `0` = kaydı temizle, açılışta firmware varsayılanına dön. Dönüş: `{"ok":b,"ch":N,"live":b}` |
+| `/robotControl?cmd=reboot` | GET | gerekli | Çipi yeniden başlatır (`ESP.restart()`) — estop kilidini temizlemenin yolu. Yalnız robot dururken (STOPPED/TRANSITION, bekleyen INIT/START yok) ya da e-stop sonrası; aksi 409 PB-E409 (reboot stop hook'unu çalıştırmaz) |
+| `/setChannel?ch=N` | GET | gerekli | Yalnız robot dururken (STOPPED/TRANSITION, bekleyen INIT/START yok); aksi 409 PB-E409. Kanalı NVS'e kaydet; 1-13 ise CSA ile **canlı** geçiş (zaten o kanaldaysa `live:false`), `0` = kaydı temizle, açılışta firmware varsayılanına dön. Dönüş: `{"ok":b,"ch":N,"live":b}` |
 | `/getState` | GET | gerekli | `{"status":N,"phase":N,"selectedMode":"auto|teleop","autoPeriodSeconds":N,"autoRemainingMs":N,"batt":V.V,"estop":b,"autoChooser":b,"autoChooserError":b,"selectedAutoId":"<id>"}` (WS yokken fallback). `autoChooser`: rutin kataloğu var, `selectedAutoId`: seçili rutin (`""` = yok); listenin kendisi `/getAutoModes`'ta. `batt`: pil gerilimi (bölücü/INA otomatik ya da `setBatteryVoltage()` elle), `0.0` = veri yok |
 | `/telemetry` | GET | gerekli | Telemetri tamponunun içeriği (text) (WS yokken fallback) |
 | `/getBattery` | GET | serbest | Pil gerilimi (kaynak: `PROBOT_BATTERY_ADC_PIN` bölücü, `PROBOT_BATTERY_INA` sensörü ya da elle `probot::setBatteryVoltage()`) |

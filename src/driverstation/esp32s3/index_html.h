@@ -1825,6 +1825,7 @@ const char MAIN_page[] PROGMEM = R"=====(
     if(isNaN(ch)) return;
     status.textContent='...';
     fetch('/setChannel?ch='+ch).then(function(r){
+      if(r.status===409) throw new Error('busy');
       if(!r.ok) throw new Error('setChannel '+r.status);
       return r.json();
     }).then(function(d){
@@ -1833,7 +1834,12 @@ const char MAIN_page[] PROGMEM = R"=====(
       else status.textContent='Kanal '+d.ch+' — kayıtlı';
       evlog('info','WiFi kanalı: '+(d.ch===0?'varsayılan (boot)':d.ch+(d.live?' (CSA canlı)':'')));
       fetchInfo();
-    }).catch(function(){
+    }).catch(function(err){
+      if(err&&err.message==='busy'){
+        status.textContent='Önce STOP: maç sırasında kanal değişmez';
+        evlog('warn','Kanal değiştirilemedi: robot dururken deneyin (PB-E409)');
+        return;
+      }
       status.textContent='Hata — tekrar deneyin';
       evlog('warn','Kanal değiştirilemedi');
     });
