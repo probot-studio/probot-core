@@ -106,6 +106,18 @@ namespace probot::core {
   inline bool canAcceptStop(robot::Phase phase, robot::Status status) {
     return isActivePhase(phase) || status != robot::Status::STOP;
   }
+  // A reboot skips every stop hook, and an actuator driven through its own
+  // controller (an I2C PWM board, a smart motor) keeps its last command
+  // across the chip reset. Accept it only when no OpMode is active or
+  // pending, or once an emergency stop has already run the stop hook.
+  inline bool canAcceptReboot(robot::Phase phase, robot::Status status, bool estopLatched) {
+    return estopLatched || canAcceptModeChange(phase, status);
+  }
+  // A channel switch migrates or drops every client and is stored in NVS;
+  // it must not happen during a match.
+  inline bool canAcceptChannelChange(robot::Phase phase, robot::Status status) {
+    return canAcceptModeChange(phase, status);
+  }
 
   // Input gate shared by the WebSocket and HTTP joystick paths: controller
   // input reaches user code only in a started RUN phase that is not stalled.

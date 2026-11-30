@@ -242,3 +242,30 @@ TEST_CASE(stall_detection_includes_init_loop){
   EXPECT_TRUE(isStalled(robot::Phase::TRANSITION, 5000, 1000, 2000) == false);
   EXPECT_TRUE(isStalled(robot::Phase::AUTO_INIT, 5000, 0, 2000) == false);
 }
+
+TEST_CASE(reboot_is_accepted_only_when_stopped_or_after_estop){
+  using namespace probot;
+  using robot::Phase; using robot::Status;
+  EXPECT_TRUE(core::canAcceptReboot(Phase::STOPPED, Status::STOP, false));
+  EXPECT_TRUE(core::canAcceptReboot(Phase::TRANSITION, Status::STOP, false));
+  // An active or pending OpMode would never run its stop hook.
+  EXPECT_TRUE(!core::canAcceptReboot(Phase::AUTO_INIT, Status::INIT, false));
+  EXPECT_TRUE(!core::canAcceptReboot(Phase::AUTO_RUN, Status::START, false));
+  EXPECT_TRUE(!core::canAcceptReboot(Phase::TELEOP_RUN, Status::START, false));
+  EXPECT_TRUE(!core::canAcceptReboot(Phase::STOPPED, Status::INIT, false));   // INIT accepted, phase not yet published
+  EXPECT_TRUE(!core::canAcceptReboot(Phase::TELEOP_INIT, Status::START, false));
+  // After an emergency stop the stop hook already ran: reboot is the way out.
+  EXPECT_TRUE(core::canAcceptReboot(Phase::TELEOP_RUN, Status::START, true));
+  EXPECT_TRUE(core::canAcceptReboot(Phase::STOPPED, Status::STOP, true));
+}
+
+TEST_CASE(channel_change_is_refused_during_a_match){
+  using namespace probot;
+  using robot::Phase; using robot::Status;
+  EXPECT_TRUE(core::canAcceptChannelChange(Phase::STOPPED, Status::STOP));
+  EXPECT_TRUE(core::canAcceptChannelChange(Phase::TRANSITION, Status::STOP));
+  EXPECT_TRUE(!core::canAcceptChannelChange(Phase::AUTO_INIT, Status::INIT));
+  EXPECT_TRUE(!core::canAcceptChannelChange(Phase::AUTO_RUN, Status::START));
+  EXPECT_TRUE(!core::canAcceptChannelChange(Phase::TELEOP_RUN, Status::START));
+  EXPECT_TRUE(!core::canAcceptChannelChange(Phase::STOPPED, Status::START));  // START accepted, not yet published
+}
