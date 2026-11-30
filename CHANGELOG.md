@@ -115,6 +115,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
 - Joystick axes are sanitized where they enter the library: a non-finite
   value (`nan`, `inf`, which the `/updateController` JSON fallback used to
   accept) becomes 0 and every axis is clamped to [-1, 1].
+- The declared minimum Arduino-ESP32 core was wrong (3.0.0; the library
+  needs `wifi_ap_config_t::csa_count`, ESP-IDF 5.3). The real minimum, 3.1.0,
+  is now in `idf_component.yml` and the README and is checked at compile
+  time (PB-E111). Nothing below 3.1.0 ever built, so no working setup breaks.
 
 ## [0.3.0] — Kooperatif Yaşam Döngüsü + Acil Durdurma
 

@@ -20,8 +20,9 @@ joystick data and the robot stops after 10 s of Driver Station silence.
   scope.
 - Recommended board: Boardoza Pulse S32-S3
   ([purchase](https://boardoza.com/product/boardoza-pulse-s32-s3-breakout-board/)).
-- Requires the Arduino-ESP32 core **3.x** (the ESP-IDF component metadata
-  asks for `espressif/arduino-esp32 >= 3.0.0` and ESP-IDF `>= 5.0`).
+- Requires the Arduino-ESP32 core **3.1 or newer** (the ESP-IDF component
+  metadata asks for `espressif/arduino-esp32 >= 3.1.0` and ESP-IDF `>= 5.3`).
+  An older core stops the build with PB-E111.
 - Built-in status LED support depends on the Adafruit NeoPixel library.
 
 ## Installation
@@ -33,8 +34,8 @@ joystick data and the robot stops after 10 s of Driver Station silence.
    ```bash
    git clone https://github.com/probot-studio/probot-core ~/Arduino/libraries/probot-core
    ```
-2. **ESP32 core:** Boards Manager → "esp32" (Espressif) → version **3.x**
-   must be installed.
+2. **ESP32 core:** Boards Manager → "esp32" (Espressif) → version **3.1 or
+   newer** must be installed.
 3. **Board:** `ESP32S3 Dev Module` (or `ESP32 Dev Module`).
 4. **Partition scheme:** Tools → Partition Scheme → **Huge APP (3MB No OTA)**.
    This setting is required: the default partition is too small and the
@@ -50,6 +51,11 @@ board `esp32:esp32:esp32s3`). See [Development](#development-and-testing).
 ```ini
 lib_deps = https://github.com/probot-studio/probot-core.git
 ```
+
+The PlatformIO platform must ship Arduino-ESP32 3.1 or newer. The official
+`platform = espressif32` has long shipped core 2.x, which cannot build the
+library (PB-E111); use a platform that ships 3.1+, such as the community
+pioarduino platform.
 
 ### ESP-IDF with the Arduino component
 

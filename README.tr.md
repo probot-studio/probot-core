@@ -16,7 +16,8 @@ ve joystick verisini WebSocket ile düşük gecikmeyle robota taşır.
    ```bash
    git clone https://github.com/probot-studio/probot-core ~/Arduino/libraries/probot-core
    ```
-2. **ESP32 core:** Boards Manager → "esp32" (Espressif) → **3.x** kurulu olmalı.
+2. **ESP32 core:** Boards Manager → "esp32" (Espressif) → **3.1 veya üstü**
+   kurulu olmalı (daha eskisinde derleme PB-E111 ile durur).
 3. **Kart:** `ESP32S3 Dev Module` (veya `ESP32 Dev Module`).
 4. **Partition:** Tools → Partition Scheme → **Huge APP (3MB No OTA)**.
    Bu ayar şart — varsayılan bölüm yetersiz, derleme sığmaz.
@@ -347,7 +348,7 @@ input streams over a binary WebSocket at 50 Hz with automatic failsafes
 
 **Install:** Arduino IDE Library Manager → "probot", or clone
 https://github.com/probot-studio/probot-core into `~/Arduino/libraries/`.
-Requires arduino-esp32 core 3.x and the **Huge APP (3MB No OTA)**
+Requires arduino-esp32 core 3.1 or newer and the **Huge APP (3MB No OTA)**
 partition scheme.
 
 **Minimal sketch:** see the Turkish quick start above — the code is

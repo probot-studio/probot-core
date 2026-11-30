@@ -100,9 +100,9 @@ def update_idf_component(path: Path, version: str) -> bool:
             "url: https://github.com/probot-studio/probot-core",
             "dependencies:",
             "  idf:",
-            "    version: \">=5.0\"",
+            "    version: \">=5.3\"",
             "  espressif/arduino-esp32:",
-            "    version: \">=3.0.0\"",
+            "    version: \">=3.1.0\"",
         ]
         path.write_text("\n".join(template) + "\n", encoding="utf-8")
         return True

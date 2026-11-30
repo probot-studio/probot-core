@@ -2,6 +2,17 @@
 #include <Arduino.h>
 #include <probot/version.hpp>
 
+// [PB-E111] Arduino-ESP32 core older than 3.1.0 (ESP-IDF < 5.3): the library
+//   uses wifi_ap_config_t::csa_count (IDF 5.3+). Update the core.
+//   `#elif`, not `||`: with an undefined function-like ESP_ARDUINO_VERSION_VAL
+//   the comparison is a preprocessor syntax error even when short-circuited.
+//   Docs: probotstudio.com/docs/hatalar/#pb-e111
+#if !defined(ESP_ARDUINO_VERSION) || !defined(ESP_ARDUINO_VERSION_VAL)
+#error "[PB-E111] Arduino-ESP32 core 3.1.0 or newer is required (Boards Manager: esp32 by Espressif). Docs: probotstudio.com/docs/hatalar/#pb-e111"
+#elif ESP_ARDUINO_VERSION < ESP_ARDUINO_VERSION_VAL(3, 1, 0)
+#error "[PB-E111] Arduino-ESP32 core 3.1.0 or newer is required, found an older core. PlatformIO: use a platform that ships Arduino-ESP32 3.1+ (e.g. pioarduino). Docs: probotstudio.com/docs/hatalar/#pb-e111"
+#endif
+
 // FTC-style user OpMode hooks. The recurring loop and stop hooks are required:
 // omitting any one produces a linker error. INIT-loop and START are advanced,
 // optional hooks; an undefined weak declaration is bound to the empty default
