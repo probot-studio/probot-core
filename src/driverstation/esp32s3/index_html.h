@@ -119,6 +119,15 @@ const char MAIN_page[] PROGMEM = R"=====(
     .conn-signal .bar:nth-child(3){height:9px;}
     .conn-signal .bar:nth-child(4){height:13px;}
     .conn-ping,.conn-heap{font-variant-numeric:tabular-nums;font-family:var(--mono);min-width:32px;text-align:right;}
+    /* Her sayfada görünen acil durdurma (Joystick/Logs'ta başka E-STOP yok) */
+    .hdr-estop{
+      display:flex;align-items:center;gap:6px;flex:none;min-height:40px;padding:0 14px;
+      background:#a31515;color:#fff;border:1px solid #6d0808;border-radius:8px;
+      box-shadow:0 2px 0 #6d0808;font:800 0.78rem var(--font);letter-spacing:0.1em;
+      cursor:pointer;touch-action:manipulation;
+    }
+    .hdr-estop svg{width:14px;height:14px;fill:#fff;flex:none;}
+    .hdr-estop:active{transform:translateY(1px);box-shadow:0 1px 0 #6d0808;}
 
     /* [PB-E301] stall bandı — deadline miss aktifken header altında görünür */
     .err-banner{
@@ -447,6 +456,8 @@ const char MAIN_page[] PROGMEM = R"=====(
     }
     .drv-x svg{width:18px;height:18px;}
     .drv-phase{font-size:1rem;font-weight:800;color:var(--ink);white-space:nowrap;}
+    /* Yer yetmezse önce bilgi etiketleri kısalır; Init/STOP/E-STOP hiç kırpılmaz */
+    .drv-phase,.drv-auto{min-width:0;overflow:hidden;text-overflow:ellipsis;}
     .drv-clock{font:800 1.05rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);}
     .drv-auto{font:800 0.72rem/1 var(--mono);font-variant-numeric:tabular-nums;color:#8a5a00;
       background:rgba(255,176,32,0.18);border-radius:6px;padding:5px 8px;white-space:nowrap;}
@@ -483,6 +494,9 @@ const char MAIN_page[] PROGMEM = R"=====(
     /* Dar yatay ekranda önce süsler feda edilir; Init/STOP/E-STOP daima kalır */
     @media (orientation:landscape) and (max-width:760px){.drv-batt{display:none;}}
     @media (orientation:landscape) and (max-width:640px){.drv-clock{display:none;}.drv-top{gap:7px;padding:0 8px;}}
+    /* Dikeyde çubuk 90° döner: uzunluğu ekran yüksekliğidir, aynı kurallar max-height ile */
+    @media (orientation:portrait) and (max-height:760px){.drv-batt{display:none;}}
+    @media (orientation:portrait) and (max-height:640px){.drv-clock{display:none;}.drv-top{gap:7px;padding:0 8px;}}
     /* ===== DİKEY: sürüş ekranı DİK DURMAZ — 90° döndürülür =====
        Kullanıcı telefonu dik tutsa bile sürüş arayüzü yan durur; doğal
        hareket telefonu yan çevirmektir. (Destekleyen tarayıcılarda ayrıca
@@ -490,7 +504,9 @@ const char MAIN_page[] PROGMEM = R"=====(
        stickMove içinde döndürmeye göre düzeltilir. */
     @media(orientation:portrait){
       .drive-ov{
-        width:100vh;height:100vw;
+        /* dvh: görünen yükseklik. 100vh iPhone Safari'de araç çubuğunun
+           altına taşar ve döndürülmüş çubuğun sonundaki STOP/E-STOP kaybolur. */
+        width:100vh;width:100dvh;height:100vw;
         left:100vw;top:0;
         transform:rotate(90deg);
         transform-origin:left top;
@@ -598,6 +614,7 @@ const char MAIN_page[] PROGMEM = R"=====(
       .app-header{flex-wrap:wrap;row-gap:8px;padding:8px 14px;}
       .header-left{order:1;}
       .conn-bar{order:2;margin-left:auto;}
+      .hdr-estop{order:2;}
       nav{order:3;width:100%;margin-right:0;gap:20px;padding-top:8px;border-top:1px solid var(--line);}
     }
     @media(max-width:560px){
@@ -615,6 +632,7 @@ const char MAIN_page[] PROGMEM = R"=====(
       .toolchip{display:none;}
       .conn-ping,.conn-heap{display:none;}
       .header-left h1{font-size:1rem;}
+      .hdr-estop{padding:0 10px;letter-spacing:0.06em;}
     }
 
     /* ===== TELEFON YATAY (kısa ekran): sürüş düzeni =====
@@ -678,6 +696,10 @@ const char MAIN_page[] PROGMEM = R"=====(
         <span class="conn-ping" id="connPing">--</span>
         <span class="conn-heap" id="connHeap">--</span>
       </div>
+      <button class="hdr-estop" id="hdrEstop" aria-label="Acil durdurma (E-STOP)" title="Acil durdurma (Space)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4L22 7.8v8.4L16.2 22H7.8L2 16.2V7.8L7.8 2z"/></svg>
+        E-STOP
+      </button>
     </header>
 
     <div class="err-banner" id="dmBanner" hidden>
@@ -2017,6 +2039,7 @@ const char MAIN_page[] PROGMEM = R"=====(
   }
   onPress($id('drvStop'),function(){sendMatchCommand('stop');});
   onPress($id('drvEstop'),function(){doEstop();});
+  onPress($id('hdrEstop'),function(){doEstop();});
   document.querySelectorAll('#drvModes .drv-mode').forEach(function(m){
     m.addEventListener('click',function(){
       if((currentPhase===0||currentPhase===5)&&currentStatus===2) selectMode(m.dataset.mode);
@@ -2026,6 +2049,7 @@ const char MAIN_page[] PROGMEM = R"=====(
   var sticks={L:{ptr:null,el:$id('knobL'),zone:$id('zoneL'),axX:0,axY:1},
               R:{ptr:null,el:$id('knobR'),zone:$id('zoneR'),axX:2,axY:3}};
   var STICK_R=44; // knob merkezinin gezme yarıçapı (px)
+  var GRAB_MARGIN=20; // yuvanın kenarından bu kadar dışarısı hâlâ çubuğu tutar (px)
   function resetStick(k){
     var st=sticks[k]; st.ptr=null;
     st.el.style.transform='translate(-50%,-50%)';
@@ -2050,7 +2074,12 @@ const char MAIN_page[] PROGMEM = R"=====(
   Object.keys(sticks).forEach(function(k){
     var st=sticks[k];
     st.zone.addEventListener('pointerdown',function(e){
-      if(JSTATE.source!=='touch')return;
+      /* Yalnız yuvanın üstünde başlayan dokunuş çubuğu tutar: üst çubuğa
+         uzanırken bölgeye değen parmak tam sapma vermesin; tutulan çubuğu
+         ikinci parmak devralmasın. Uzaklık döndürmeden etkilenmez. */
+      if(JSTATE.source!=='touch'||st.ptr!==null)return;
+      var f=st.el.parentElement.getBoundingClientRect();
+      if(Math.hypot(e.clientX-(f.left+f.width/2),e.clientY-(f.top+f.height/2))>f.width/2+GRAB_MARGIN)return;
       st.ptr=e.pointerId; st.zone.setPointerCapture(e.pointerId);
       stickMove(k,e.clientX,e.clientY); e.preventDefault();
     });
@@ -2058,7 +2087,9 @@ const char MAIN_page[] PROGMEM = R"=====(
       if(st.ptr!==e.pointerId)return;
       stickMove(k,e.clientX,e.clientY); e.preventDefault();
     });
-    ['pointerup','pointercancel'].forEach(function(ev){
+    /* lostpointercapture: pointerup kaybolursa da çubuk serbest kalır
+       (st.ptr!==null kapısı yüzünden aksi halde kilitli kalırdı). */
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){
       st.zone.addEventListener(ev,function(e){ if(st.ptr===e.pointerId) resetStick(k); });
     });
   });
