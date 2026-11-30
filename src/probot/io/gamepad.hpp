@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <math.h>
 #include <Arduino.h>
 #include <probot/core/lock.hpp>
 
@@ -19,6 +20,17 @@ namespace probot::io {
     float    axes[20];
     bool     buttons[20];
   };
+
+  // Axis values cross a network edge (the JSON fallback parses them with
+  // strtof, which accepts "nan", "inf" and 1e30). A non-finite value
+  // becomes neutral and anything else is clamped to [-1, 1], so user code
+  // that scales an axis into a motor command never sees garbage.
+  inline float sanitizeAxis(float v) {
+    if (!isfinite(v)) return 0.0f;
+    if (v > 1.0f) return 1.0f;
+    if (v < -1.0f) return -1.0f;
+    return v;
+  }
 
   class IGamepadSource {
   public:
@@ -48,7 +60,7 @@ namespace probot::io {
       s.seq++;
       s.axisCount = (nAxis>20?20:nAxis);
       s.buttonCount = (nButton>20?20:nButton);
-      for (uint32_t i=0;i<s.axisCount;i++){ s.axes[i] = axes[i]; }
+      for (uint32_t i=0;i<s.axisCount;i++){ s.axes[i] = sanitizeAxis(axes[i]); }
       for (uint32_t i=0;i<s.buttonCount;i++){ s.buttons[i] = buttons[i]; }
       _buf[w] = s;
       _cur = w;
