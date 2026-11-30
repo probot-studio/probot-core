@@ -277,6 +277,11 @@ const char MAIN_page[] PROGMEM = R"=====(
 
     /* teleop modunda otonom kartı söner */
     .auto-card.dim .stepper,.auto-card.dim .countdown,.auto-card.dim .step-lbl{opacity:.4;pointer-events:none;}
+    /* otonom rutin seçici: yalnız sketch bir katalog kaydettiyse görünür */
+    .ac-routine{display:flex;flex-direction:column;gap:6px;}
+    .ac-routine[hidden]{display:none;}
+    .ac-note{font-size:0.72rem;color:var(--muted);}
+    .ac-note.err{color:#b42318;font-weight:700;}
     .field{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;gap:6px;}
     .field label{font-size:0.64rem;font-weight:800;letter-spacing:0.07em;text-transform:uppercase;color:var(--muted);}
     .countdown{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 11px;display:flex;flex-direction:column;gap:7px;}
@@ -450,6 +455,9 @@ const char MAIN_page[] PROGMEM = R"=====(
     .drv-clock{font:800 1.05rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);}
     .drv-auto{font:800 0.72rem/1 var(--mono);font-variant-numeric:tabular-nums;color:#8a5a00;
       background:rgba(255,176,32,0.18);border-radius:6px;padding:5px 8px;white-space:nowrap;}
+    .drv-routine{font:800 0.72rem/1 var(--font);color:var(--ink);background:var(--soft);border:1px solid var(--line);
+      border-radius:6px;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:72px;max-width:22vw;}
+    .drv-routine.err{color:var(--stop);border-color:var(--stop);background:#fff;}
     .drv-batt{font:800 0.8rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap;}
     .drv-flex{flex:1;}
     /* maç kontrolü sürüş ekranında: mod segmenti + Init/Start + STOP + E-STOP */
@@ -481,7 +489,7 @@ const char MAIN_page[] PROGMEM = R"=====(
     }
     .drv-estop svg{width:14px;height:14px;fill:#fff;}
     /* Dar yatay ekranda önce süsler feda edilir; Init/STOP/E-STOP daima kalır */
-    @media (orientation:landscape) and (max-width:760px){.drv-batt{display:none;}}
+    @media (orientation:landscape) and (max-width:760px){.drv-batt{display:none;}.drv-top.has-routine .drv-clock{display:none;}}
     @media (orientation:landscape) and (max-width:640px){.drv-clock{display:none;}.drv-top{gap:7px;padding:0 8px;}}
     /* ===== DİKEY: sürüş ekranı DİK DURMAZ — 90° döndürülür =====
        Kullanıcı telefonu dik tutsa bile sürüş arayüzü yan durur; doğal
@@ -766,6 +774,11 @@ const char MAIN_page[] PROGMEM = R"=====(
 
               <!-- ortak: otonom süresi + geri sayım -->
               <div class="auto-card" id="autoCard">
+                <div class="ac-routine" id="autoRoutineRow" hidden>
+                  <label class="step-lbl" for="autoRoutine">Otonom rutini</label>
+                  <select id="autoRoutine"></select>
+                  <div class="ac-note" id="autoRoutineNote" aria-live="polite"></div>
+                </div>
                 <div class="ac-row">
                   <span class="step-lbl">Autonomous süresi</span>
                   <div class="stepper">
@@ -969,6 +982,7 @@ const char MAIN_page[] PROGMEM = R"=====(
       <button class="drv-x" id="driveCloseBtn" aria-label="Kapat"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
       <span class="drv-phase" id="drvPhase">Standby</span>
       <span class="drv-auto" id="drvAuto" hidden>AUTO 0.0s</span>
+      <span class="drv-routine" id="drvRoutine" hidden></span>
       <span class="drv-clock" id="drvClock">00:00</span>
       <span class="drv-batt" id="drvBatt" hidden></span>
       <span class="drv-flex"></span>
@@ -1187,6 +1201,7 @@ const char MAIN_page[] PROGMEM = R"=====(
     currentPhase=typeof data.phase==='number'?data.phase:0;
     currentStatus=typeof data.status==='number'?data.status:currentStatus;
     selectedMode=data.selectedMode==='auto'?'auto':'teleop';
+    syncAutoChooser(data);
 
     if(currentPhase!==prevPhase){
       evlog('info','Phase: '+(PHASE_EVENT[currentPhase]||currentPhase));
@@ -1256,13 +1271,15 @@ const char MAIN_page[] PROGMEM = R"=====(
       en.disabled=(currentStatus!==2); // INIT yalnız STOP durumunda kabul edilir
     }else if(inInit){
       en.textContent='Start';
-      en.disabled=(currentStatus!==0); // START kabul edildiyse ikinciyi kilitle
+      en.disabled=(currentStatus!==0) // START kabul edildiyse ikinciyi kilitle
+        ||(currentPhase===1&&autoChooserBlocksStart()); // otonom: teyitli rutin şart
     }else{
       en.textContent='Start';
       en.disabled=true;
     }
     var stopOk=inInit||inRun||currentStatus!==2; // firmware canAcceptStop: an accepted INIT/START is still pending
     $id('mcDisable').disabled=!stopOk;
+    renderAutoRoutine();
 
     /* sürüş ekranındaki maç kontrolü ana kontrollerin aynasıdır */
     var drvInit=$id('drvInit');
@@ -1275,9 +1292,133 @@ const char MAIN_page[] PROGMEM = R"=====(
     });
   }
 
+  /* ---- OTONOM RUTİN SEÇİCİ ----
+     Katalog firmware'de boot'ta kaydedilir (/getAutoModes). Seçim robota
+     gönderilir ve robot teyit edince geçerli olur (NVS'e de yazılır);
+     Start teyitli rutinin id'sini taşır. */
+  var autoChooser={inUse:false,error:null,modes:[],confirmed:'',busy:false,loading:false,loaded:false,holdUntil:0};
+  var AUTO_ERR={invalid_id:'geçersiz kimlik',invalid_label:'geçersiz görünen ad',missing_callback:'eksik callback',
+    duplicate_id:'tekrarlanan kimlik',multiple_defaults:'birden fazla varsayılan',too_many_routines:'8 rutin sınırı aşıldı'};
+  function autoRoutineLabel(id){
+    for(var i=0;i<autoChooser.modes.length;i++) if(autoChooser.modes[i].id===id) return autoChooser.modes[i].label;
+    return null;
+  }
+  function autoChooserBlocksStart(){
+    return autoChooser.inUse&&(!!autoChooser.error||!autoChooser.confirmed||autoChooser.busy);
+  }
+  function renderAutoRoutine(){
+    var row=$id('autoRoutineRow');
+    row.hidden=!autoChooser.inUse;
+    renderDriveRoutine();
+    if(!autoChooser.inUse) return;
+    var sel=$id('autoRoutine'), note=$id('autoRoutineNote');
+    if(!autoChooser.busy) sel.value=autoChooser.confirmed;
+    var running=(currentPhase===2||currentPhase===4||currentStatus===1);
+    sel.disabled=!!autoChooser.error||autoChooser.busy||running||estopped;
+    var msg='', err=false;
+    if(autoChooser.error){
+      var e=autoChooser.error;
+      msg='Rutin kataloğu hatalı ('+(AUTO_ERR[e.code]||e.code)+(e.id?': '+e.id:'')+'). Sketch\'i düzeltip yükleyin; otonom başlatılamaz (PB-E309).';
+      err=true;
+    }else if(autoChooser.busy) msg='Seçim gönderiliyor...';
+    else if(!autoChooser.confirmed){msg='Otonom Start için bir rutin seçin.';err=true;}
+    else msg='Seçili: '+(autoRoutineLabel(autoChooser.confirmed)||autoChooser.confirmed)+(running?' (koşu boyunca kilitli)':'');
+    note.textContent=msg;
+    note.classList.toggle('err',err);
+  }
+  /* Sürüş ekranında rutin seçici yok: hangi rutinin koşacağını ya da Start'ın
+     neden kapalı olduğunu en azından göster (seçim ana ekrandan yapılır). */
+  function renderDriveRoutine(){
+    var el=$id('drvRoutine');
+    var show=autoChooser.inUse&&(selectedMode==='auto'||currentPhase===1||currentPhase===2);
+    el.hidden=!show;
+    el.parentNode.classList.toggle('has-routine',show);
+    if(!show) return;
+    var txt, err=false;
+    if(autoChooser.error){txt='Rutin hatası (PB-E309)';err=true;}
+    else if(!autoChooser.confirmed){txt='Rutin seçilmedi';err=true;}
+    else txt=autoRoutineLabel(autoChooser.confirmed)||autoChooser.confirmed;
+    el.textContent=txt;
+    el.title=err?'Rutini ana ekrandaki Otonom rutini listesinden seçin':txt;
+    el.classList.toggle('err',err);
+  }
+  function loadAutoModes(){
+    if(autoChooser.loading) return;
+    autoChooser.loading=true;
+    var ac=new AbortController();
+    var tid=setTimeout(function(){ac.abort();},3000);
+    fetch('/getAutoModes',{signal:ac.signal,cache:'no-store'}).then(function(r){
+      clearTimeout(tid);
+      if(!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function(d){
+      autoChooser.loading=false;
+      autoChooser.loaded=true;
+      autoChooser.inUse=(d.supported===true);
+      autoChooser.error=(d.registrationError===true)?(d.error||{code:'unknown',id:''}):null;
+      autoChooser.modes=Array.isArray(d.modes)?d.modes:[];
+      autoChooser.confirmed=(typeof d.selected==='string')?d.selected:'';
+      var sel=$id('autoRoutine');
+      sel.innerHTML='';
+      var ph=document.createElement('option');
+      ph.value='';ph.textContent='Rutin seçin';ph.disabled=true;
+      sel.appendChild(ph);
+      autoChooser.modes.forEach(function(m){
+        var o=document.createElement('option');
+        o.value=m.id;o.textContent=m.label+(m.default?' (varsayılan)':'');
+        sel.appendChild(o);
+      });
+      if(autoChooser.error) evlog('err','Otonom rutin kataloğu hatalı: '+autoChooser.error.code+(autoChooser.error.id?' ('+autoChooser.error.id+')':''));
+      renderMC();
+    }).catch(function(){autoChooser.loading=false;});
+  }
+  /* S frame / getState: katalog değiştiyse (başka sketch yüklendi, hata
+     çıktı) listeyi yeniden çek; yoksa yalnız teyitli seçimi güncelle. */
+  function syncAutoChooser(data){
+    if(typeof data.autoChooser!=='boolean') return;
+    var err=(data.autoChooserError===true);
+    var sid=(typeof data.selectedAutoId==='string')?data.selectedAutoId:'';
+    if(!autoChooser.loaded||data.autoChooser!==autoChooser.inUse||err!==!!autoChooser.error||
+       (sid&&autoRoutineLabel(sid)===null)){
+      if(data.autoChooser||autoChooser.inUse) loadAutoModes();
+      return;
+    }
+    /* Seçim yanıtından önce alınmış eski bir S frame'i seçimi bir an geri
+       almasın (Start o arada 409 MISMATCH alırdı). */
+    if(!autoChooser.busy&&Date.now()>=autoChooser.holdUntil) autoChooser.confirmed=sid;
+  }
+  function selectAutoRoutine(id){
+    if(autoChooser.busy||!id||id===autoChooser.confirmed) return;
+    autoChooser.busy=true;
+    renderMC();
+    var ac=new AbortController();
+    var tid=setTimeout(function(){ac.abort();},3000);
+    fetch('/robotControl?cmd=selectAuto&autoId='+encodeURIComponent(id),{signal:ac.signal}).then(function(r){
+      clearTimeout(tid);
+      if(!r.ok) return r.text().then(function(t){throw new Error(r.status+' '+t);});
+      return r.json();
+    }).then(function(d){
+      autoChooser.confirmed=d.selectedAutoId||'';
+      autoChooser.holdUntil=Date.now()+600;
+      evlog('info','Otonom rutini: '+(autoRoutineLabel(autoChooser.confirmed)||autoChooser.confirmed)+(d.saved===false?' (kalıcı kayıt başarısız)':''));
+    }).catch(function(err){
+      evlog('warn','Rutin seçilemedi: '+err.message);
+      fetchState();
+    }).then(function(){
+      autoChooser.busy=false;
+      renderMC();
+    });
+  }
+  /* Seçimden sonra odak listede kalmasın: Safari'de Init/Start tıklaması
+     odağı almaz; odak listede kalırsa Space (E-STOP) ve klavye sürüşü
+     listeye gider, ok tuşları rutini sessizce değiştirir. */
+  $id('autoRoutine').addEventListener('change',function(e){e.target.blur();selectAutoRoutine(e.target.value);});
+
   function sendMatchCommand(cmd){
     var autoLen=Math.round(Math.max(0,parseFloat($id('autoPeriod').value)||0)); // firmware tam sayı
     var url='/robotControl?cmd='+cmd+'&autoLen='+autoLen;
+    /* robot, sayfanın gösterdiği rutini doğrular; farklıysa START'ı reddeder */
+    if(cmd==='start'&&selectedMode==='auto'&&autoChooser.inUse) url+='&autoId='+encodeURIComponent(autoChooser.confirmed);
     var ac=new AbortController();
     var tid=setTimeout(function(){ac.abort();},3000);
     return fetch(url,{signal:ac.signal}).then(function(r){
@@ -1351,7 +1492,8 @@ const char MAIN_page[] PROGMEM = R"=====(
     var isSpace=(e.code==='Space')||(!e.code&&(e.keyCode===32||e.key===' '));
     if(!isSpace) return;
     var t=document.activeElement;
-    if(t&&(t.tagName==='SELECT'||t.tagName==='TEXTAREA')) return;
+    var matchLive=(currentPhase>=1&&currentPhase<=4)||currentStatus!==2;
+    if(t&&!matchLive&&((t.tagName==='SELECT'&&!t.disabled)||t.tagName==='TEXTAREA')) return;
     e.preventDefault(); if(t&&t.blur)t.blur(); doEstop();
   });
   $id('rebootButton').addEventListener('click',function(){
@@ -1736,7 +1878,7 @@ const char MAIN_page[] PROGMEM = R"=====(
     try{
       var ws=new WebSocket('ws://'+location.host+'/joystick');
       ws.binaryType='arraybuffer';
-      ws.onopen=function(){wsConnected=true;wsLastActivity=performance.now();evlog('info','WebSocket bağlandı');updateDebugPanel();};
+      ws.onopen=function(){wsConnected=true;wsLastActivity=performance.now();evlog('info','WebSocket bağlandı');updateDebugPanel();loadAutoModes();};
       ws.onclose=function(){wsConnected=false;wsJoystick=null;scheduleReconnect();updateDebugPanel();};
       ws.onerror=function(){wsConnected=false;};
       ws.onmessage=handleWsMessage;
@@ -2195,6 +2337,7 @@ const char MAIN_page[] PROGMEM = R"=====(
     fetchState();
     fetchHealth();
     fetchInfo();
+    loadAutoModes();
   });
   </script>
 </body>
