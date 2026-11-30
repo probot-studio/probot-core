@@ -229,17 +229,15 @@ repository may add stricter rules below; it never relaxes these.
 
 ### Organization map
 
-| Repository | What it is | Trunk | Visibility |
-|---|---|---|---|
-| `probot-studio` | Platform monorepo: probotstudio.com site, shop, accounts and LMS, release pipeline, ops records | `dev` (`prod` is the live pointer) | private |
-| `blocks` | Block coding tool (`/blocks/`), shipped to the platform as a versioned surface artifact | `dev` | private |
-| `sim` | Robot simulator (`/sim/`) and its match server, shipped as a versioned surface artifact | `dev` | private |
-| `probot-core` | ESP32-S3 robot control library (Arduino / ESP-IDF) | `dev` (`stable` is the release branch) | public |
-| `probot-docs` | Public documentation site (MkDocs) | `dev` (`stable` is the release branch) | public |
-| `probot-egitim` | Curriculum research and lesson production workspace | `main` | private |
+| Repository | What it is | Trunk |
+|---|---|---|
+| `probot-core` | ESP32-S3 robot control library (Arduino / ESP-IDF) | `dev` (`stable` is the release branch) |
+| `probot-docs` | Public documentation site (MkDocs) | `dev` (`stable` is the release branch) |
 
-GitHub is the single source of truth. The self-hosted Gitea mirror is a backup only: never push
-to it and never treat it as authoritative.
+The platform, its tools and the curriculum live in private repositories of the organization.
+This public copy lists only the public ones.
+
+GitHub is the single source of truth.
 
 ### Language: English, everywhere
 
