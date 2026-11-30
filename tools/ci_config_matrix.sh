@@ -66,6 +66,8 @@ pos two-translation-units-b "$WORK/sk/TwoTU" ""
 neg adc-pin-adc2   "$JT" "-DPROBOT_BATTERY_ADC_PIN=15 -DPROBOT_BATTERY_R_TOP_K=30 -DPROBOT_BATTERY_R_BOT_K=7.5" "PB-E104"
 neg adc-and-ina    "$JT" "-DPROBOT_BATTERY_ADC_PIN=4 -DPROBOT_BATTERY_R_TOP_K=30 -DPROBOT_BATTERY_R_BOT_K=7.5 -DPROBOT_BATTERY_INA=219" "PB-E105"
 neg ina-bad-model  "$JT" "-DPROBOT_BATTERY_INA=220" "PB-E105"
+neg ina-on-neopixel "$JT" "-DPROBOT_BATTERY_INA=226 -DPROBOT_BATTERY_INA_SDA=3 -DPROBOT_BATTERY_INA_SCL=4" "PB-E105"
+neg ina-default-rsl "$JT" "-DPROBOT_BATTERY_INA=226 -DPROBOT_RSL_PIN=1" "PB-E105"
 neg no-password    "$(sketch NoPass '#define PROBOT_WIFI_AP_SSID "Probot"
 #define PROBOT_WIFI_AP_CHANNEL 1
 #include <probot.h>
