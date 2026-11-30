@@ -108,7 +108,7 @@ her seferinde çağırmak normaldir.
 | `getLeftStickButton()`, `getRightStickButton()` | `bool` | Çubuğa basma (L3/R3) |
 | `getPOV()` | `int` | D-Pad: -1 yok, 0 yukarı, 90 sağ, 180 aşağı, 270 sol |
 | `getDpadUp()/Right()/Down()/Left()` | `bool` | D-Pad tek yön |
-| `getRawAxis(i)`, `getRawButton(i)` | `float` / `bool` | Ham erişim (mapping'siz) |
+| `getRawAxis(i)`, `getRawButton(i)` | `float` / `bool` | Ham erişim (mapping'siz); eksen daima [-1, 1] |
 | `isConnected()` | `bool` | En az bir eksen/buton verisi geldi mi |
 | `getSeq()`, `getMs()` | `uint32_t` | Paket sayacı / son paket zamanı |
 | `getAxisCount()`, `getButtonCount()` | `uint32_t` | Kumandanın bildirdiği sayılar |
@@ -286,7 +286,7 @@ yazacaksanız:
 |---|---|---|---|
 | `/` | GET | gerekli | Driver Station arayüzü (SPA) |
 | `/joystick` | WS | gerekli | Çift yönlü binary kanal (çerçeve formatları aşağıda) |
-| `/updateController` | POST | gerekli | JSON fallback: `{"axes":[...],"buttons":[...]}` — WS koptuğunda |
+| `/updateController` | POST | gerekli | JSON fallback: `{"axes":[...],"buttons":[...]}`, WS koptuğunda. Eksenler [-1, 1]'e kırpılır; sayı olmayan değer (`nan`, `inf`) 0 olur |
 | `/robotControl?cmd=mode&val=auto\|teleop` | GET | gerekli | STOPPED/TRANSITION'da OpMode seçer; INIT/RUN'da 409 |
 | `/robotControl?cmd=init&autoLen=N` | GET | gerekli | Seçili modu INIT'e alır; yalnız STOPPED/TRANSITION |
 | `/robotControl?cmd=start&autoLen=N` | GET | gerekli | Seçili modu RUN'a alır; yalnız ilgili INIT fazı |
