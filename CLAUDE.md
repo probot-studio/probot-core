@@ -211,8 +211,8 @@ When a public header, macro, protocol field or error code changes, update in the
 - `index_html.h` is a hand-maintained single raw string literal (`R"=====(` ... `)=====`).
   Do not introduce that closing delimiter inside the HTML, JS or CSS. Keep it consistent with
   the HTTP/WS protocol in `driver_station_esp32.hpp`.
-- The fallback templates inside `sync_version.py` mention an old repository URL; they only
-  apply when a metadata file is missing. Do not delete the metadata files.
+- The fallback templates inside `sync_version.py` only apply when a metadata file is missing;
+  keep them in step with the real metadata. Do not delete the metadata files.
 - `.gitignore` excludes `.build/`, `tests/control_tests`, `connection-test/`, `review/`,
   `tuna_test/` and `.claude/`; local experiments there stay local.
 - `CONTRIBUTING.md` is bilingual (Turkish, then English) and still lists a personal WhatsApp

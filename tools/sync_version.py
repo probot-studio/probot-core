@@ -53,13 +53,13 @@ def update_library_properties(path: Path, version: str) -> bool:
 
 def default_library_json() -> dict:
     return {
-        "name": "Probot Lib",
+        "name": "probot",
         "version": "0.0.0",
-        "description": "ESP32-S3 robotics control library",
-        "keywords": ["robotics", "pid", "motion-control"],
+        "description": "ESP32-S3 communication library for robotics",
+        "keywords": ["robotics", "driver-station", "esp32", "websocket", "telemetry"],
         "repository": {
             "type": "git",
-            "url": "https://github.com/nfrproducts/probot-lib"
+            "url": "https://github.com/probot-studio/probot-core"
         },
         "frameworks": "arduino",
         "platforms": ["espressif32"],
@@ -96,8 +96,8 @@ def update_idf_component(path: Path, version: str) -> bool:
     if not path.exists():
         template = [
             f"version: {version}",
-            "description: ESP32-S3 robotics control library",
-            "url: https://github.com/nfrproducts/probot-lib",
+            "description: ESP32-S3 communication library for robotics",
+            "url: https://github.com/probot-studio/probot-core",
             "dependencies:",
             "  idf:",
             "    version: \">=5.0\"",
