@@ -82,3 +82,7 @@ jobs:
         run: |
           python3 tools/sync_version.py
           git diff --exit-code
+
+      - name: Release check - configuration matrix and 0.3 upgrade path
+        if: ${{ env.ACT != 'true' || github.server_url != 'https://github.com' }}
+        run: tools/ci_config_matrix.sh
