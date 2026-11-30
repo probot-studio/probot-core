@@ -297,6 +297,9 @@ https://raw.githubusercontent.com/probot-studio/probot-core/stable/API.md
 Kurallar:
 - setup()/loop() TANIMLAMA. autonomousInit/Loop/Stop ve
   teleopInit/Loop/Stop üçlülerini kullan; iki loop ve iki stop zorunlu.
+- init, START'tan önce INIT'te çalışır: orada motor sürme, başlangıç zamanı
+  alma; tek seferlik hareket ve zaman autonomousStart/teleopStart'a. İki stop
+  hook'u da tüm motorları durdurmalı.
 - Joystick: auto js = probot::io::joystick_api::makeDefault();
   js.getLeftY() vb. (-1..+1). probot::io::gamepad() üzerinde getLeftX gibi
   metodlar YOKTUR.
@@ -313,12 +316,12 @@ Makine-okur özet: [`llms.txt`](llms.txt) · Tam referans: [`API.md`](API.md)
 |---|---|
 | "Sketch too big" | Partition Scheme → Huge APP (3MB No OTA) |
 | `#error ... [PB-E101/E02]` | Makroları `#include <probot.h>`'den önce yazın — [detay](https://probotstudio.com/docs/hatalar/#pb-e101) |
-| `redefinition of 'void robotInit()'` [PB-E106] | 0.3.x hook'ları kaldırıldı: kodu `teleopInit()`/`autonomousInit()` ve `teleopStop()`/`autonomousStop()`'a taşıyın; [detay](https://probotstudio.com/docs/hatalar/#pb-e106) |
+| `redefinition of 'void robotInit()'` [PB-E106] | 0.3.x hook'ları kaldırıldı: kurulumu HEM `teleopInit()` HEM `autonomousInit()`'e (artık START'ta değil INIT'te çalışırlar: hareket ve başlangıç zamanı `*Start()`'a), durdurma kodunu HEM `teleopStop()` HEM `autonomousStop()`'a taşıyın; [detay](https://probotstudio.com/docs/hatalar/#pb-e106) |
 | Arayüz açılmıyor / 403 | Başka bir cihaz bağlı (tek client kuralı). Diğerini kapatın, ~5 sn bekleyin |
 | Joystick görünmüyor | Kumandada herhangi bir tuşa basın (tarayıcı gamepad'i tuşa basılınca tanır) |
 | Kumandam yok | Joystick sekmesi → **Klavye** (bilgisayarda) ya da **Dokunmatik** (telefonda) kaynağını elle etkinleştirin — otomatik seçilmez |
 | Sık kopma | Kanal çakışması — robotlara **farklı sabit kanallar** verin (varsayılanlar: 1/6/11) |
-| `` undefined reference to `_Z10teleopLoopv' `` | Zorunlu hook eksik [PB-E201] (bağlayıcı adı karışık yazar) — dördünü de tanımlayın (boş olabilir) |
+| `` undefined reference to `_Z10teleopLoopv' `` | Zorunlu hook eksik [PB-E201] (bağlayıcı adı karışık yazar): dördünü de tanımlayın; stop hook'u yalnız o mod motor sürmüyorsa boş olabilir |
 | Kırmızı yanıp sönen LED, robot tepkisiz | Deadline miss [PB-E301] — loop 2 sn dönmedi; [detay](https://probotstudio.com/docs/hatalar/#pb-e301) |
 | Servo titriyor | Yukarıdaki "Servo kullanımı" bölümü |
 

@@ -348,6 +348,9 @@ https://raw.githubusercontent.com/probot-studio/probot-core/stable/API.md
 Rules:
 - Do NOT define setup()/loop(). Use the autonomousInit/Loop/Stop and
   teleopInit/Loop/Stop triples; two loops and two stops are required.
+- init runs at INIT, before START: never command actuators or take a start
+  timestamp there; put one-shot motion and timestamps in
+  autonomousStart/teleopStart. Both stop hooks must stop every actuator.
 - Joystick: auto js = probot::io::joystick_api::makeDefault();
   js.getLeftY() etc. (-1..+1). Methods such as getLeftX do NOT exist on
   probot::io::gamepad().
@@ -366,12 +369,12 @@ Machine-readable summary: [`llms.txt`](llms.txt) · Full reference: [`API.md`](A
 |---|---|
 | "Sketch too big" | Partition Scheme → Huge APP (3MB No OTA) |
 | `#error ... [PB-E101/E02]` | Write the macros before `#include <probot.h>`: [details](https://probotstudio.com/docs/hatalar/#pb-e101) |
-| `redefinition of 'void robotInit()'` [PB-E106] | 0.3.x hooks were removed: move the code into `teleopInit()`/`autonomousInit()` and `teleopStop()`/`autonomousStop()`; [details](https://probotstudio.com/docs/hatalar/#pb-e106) |
+| `redefinition of 'void robotInit()'` [PB-E106] | 0.3.x hooks were removed: move setup into both `teleopInit()` and `autonomousInit()` (they now run at INIT, not START: motion and start timestamps go to `*Start()`) and stop code into both `teleopStop()` and `autonomousStop()`; [details](https://probotstudio.com/docs/hatalar/#pb-e106) |
 | UI does not open / 403 | Another device is connected (single-client rule). Close it and wait ~5 s |
 | Joystick not visible | Press any button on the gamepad (browsers only detect a gamepad after a button press) |
 | No gamepad | In the Joystick tab, manually enable the **Keyboard** (on a computer) or **Touch** (on a phone) source; it is not selected automatically |
 | Frequent disconnects | Channel conflict: give robots **different fixed channels** (defaults: 1/6/11) |
-| `` undefined reference to `_Z10teleopLoopv' `` | A mandatory hook is missing [PB-E201] (the linker prints the mangled name): define all four (they may be empty) |
+| `` undefined reference to `_Z10teleopLoopv' `` | A mandatory hook is missing [PB-E201] (the linker prints the mangled name): define all four; a stop hook may be empty only if that mode drives no motors |
 | Blinking red LED, robot unresponsive | Deadline miss [PB-E301]: the loop did not return for 2 s; [details](https://probotstudio.com/docs/hatalar/#pb-e301) |
 | Servo jitters | See "Servo usage" above |
 
