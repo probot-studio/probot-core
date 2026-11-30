@@ -2026,6 +2026,7 @@ const char MAIN_page[] PROGMEM = R"=====(
   var sticks={L:{ptr:null,el:$id('knobL'),zone:$id('zoneL'),axX:0,axY:1},
               R:{ptr:null,el:$id('knobR'),zone:$id('zoneR'),axX:2,axY:3}};
   var STICK_R=44; // knob merkezinin gezme yarıçapı (px)
+  var GRAB_MARGIN=20; // yuvanın kenarından bu kadar dışarısı hâlâ çubuğu tutar (px)
   function resetStick(k){
     var st=sticks[k]; st.ptr=null;
     st.el.style.transform='translate(-50%,-50%)';
@@ -2050,7 +2051,12 @@ const char MAIN_page[] PROGMEM = R"=====(
   Object.keys(sticks).forEach(function(k){
     var st=sticks[k];
     st.zone.addEventListener('pointerdown',function(e){
-      if(JSTATE.source!=='touch')return;
+      /* Yalnız yuvanın üstünde başlayan dokunuş çubuğu tutar: üst çubuğa
+         uzanırken bölgeye değen parmak tam sapma vermesin; tutulan çubuğu
+         ikinci parmak devralmasın. Uzaklık döndürmeden etkilenmez. */
+      if(JSTATE.source!=='touch'||st.ptr!==null)return;
+      var f=st.el.parentElement.getBoundingClientRect();
+      if(Math.hypot(e.clientX-(f.left+f.width/2),e.clientY-(f.top+f.height/2))>f.width/2+GRAB_MARGIN)return;
       st.ptr=e.pointerId; st.zone.setPointerCapture(e.pointerId);
       stickMove(k,e.clientX,e.clientY); e.preventDefault();
     });
@@ -2058,7 +2064,9 @@ const char MAIN_page[] PROGMEM = R"=====(
       if(st.ptr!==e.pointerId)return;
       stickMove(k,e.clientX,e.clientY); e.preventDefault();
     });
-    ['pointerup','pointercancel'].forEach(function(ev){
+    /* lostpointercapture: pointerup kaybolursa da çubuk serbest kalır
+       (st.ptr!==null kapısı yüzünden aksi halde kilitli kalırdı). */
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){
       st.zone.addEventListener(ev,function(e){ if(st.ptr===e.pointerId) resetStick(k); });
     });
   });
