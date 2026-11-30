@@ -84,6 +84,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   kartları — **klavye** (yalnız masaüstü, bilinçli etkinleştirme, WASD/ok
   tuşları rampalı eksen) ve **dokunmatik** (yalnız telefon/tablet, tam ekran
   sürüş görünümü: alt köşelerde çubuklar, ABXY, üst barda STOP/E-STOP).
+  A touch stick engages only when the touch starts on its socket, and the
+  rotated portrait view keeps STOP/E-STOP inside the visible viewport. An
+  E-STOP button sits in the header on every page.
   Logs sekmesi: batarya/RSSI/ping geçmiş grafikleri (kopukluk = grafikte
   boşluk) + zaman damgalı Event Log (komutlar, faz geçişleri, kopma
   nedenleri). Telemetri konsolu I/W/E seviye renkleriyle çizilir.
