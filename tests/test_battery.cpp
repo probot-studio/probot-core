@@ -45,3 +45,11 @@ TEST_CASE(battery_divider_ratio){
   // Alt direnç 0/negatif: geçersiz konfig, 0 döner (bölme hatası yok)
   EXPECT_TRUE(dividerRatio(100.0f, 0.0f) == 0.0f);
 }
+
+TEST_CASE(battery_current_is_nan_without_a_valid_sample){
+  // A missing reading must not look like a real 0 A.
+  EXPECT_TRUE(currentSample(false, 0.0f) != currentSample(false, 0.0f));
+  EXPECT_TRUE(currentSample(true, __builtin_nanf("")) != currentSample(true, __builtin_nanf("")));
+  EXPECT_NEAR(currentSample(true, 1.25f), 1.25f, 1e-6f);
+  EXPECT_NEAR(currentSample(true, 0.0f), 0.0f, 1e-6f);
+}

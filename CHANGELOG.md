@@ -47,6 +47,10 @@ _(boş — 0.4.0 sonrası değişiklikler buraya)_
   kodları: PB-E104 (ADC pini ADC1 değil / dirençler eksik), PB-E105 (kaynak
   çakışması), PB-E306 (INA'ya ulaşılamıyor). Arayüz göstergesi son ~8 sn'nin
   ortalamasını çizer; Logs → History grafiği örnekleri ortalamasız gösterir.
+  Without `PROBOT_BATTERY_INA_SDA`/`_SCL` the INA uses SDA 1 / SCL 2 (the
+  I2C header J3 of the Boardoza Pulse board). `currentAmps()` is NaN when
+  there is no valid current sample: divider source, before the first INA
+  sample, or a failed read.
 - **DS arayüzü Probot Studio tasarım diline taşındı (v1.2).** Site ile ortak
   header, 12 kolonluk widget grid'i (yerleşim tek `LAYOUT` objesinden),
   WPILib usulü Match Control (mod listesi + Init/Start + Stop), faz karosu +

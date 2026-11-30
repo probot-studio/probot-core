@@ -12,8 +12,8 @@
 //   2) INA219 / INA226 I2C sensörü:
 //        #define PROBOT_BATTERY_INA        226   // 219 ya da 226
 //        #define PROBOT_BATTERY_INA_ADDR   0x40  // (ops.) I2C adresi
-//        #define PROBOT_BATTERY_INA_SDA    8     // (ops.) verilmezse kart default'u
-//        #define PROBOT_BATTERY_INA_SCL    9     // (ops.)
+//        #define PROBOT_BATTERY_INA_SDA    1     // (ops.) default 1 / 2: the Pulse J3 header
+//        #define PROBOT_BATTERY_INA_SCL    2     // (ops.)
 //        #define PROBOT_BATTERY_INA_SHUNT_MOHM 100 // (ops.) akım hesabı için
 //
 //   Ortak (ops.): #define PROBOT_BATTERY_TRIM 1.00f  // multimetre ince ayarı
@@ -51,7 +51,7 @@
   // yalnız kullanıcı tanımladıysa görünür — default'ları daha sonra gelir.)
   #ifdef PROBOT_ESTOP_ENABLE_PIN
   static_assert((PROBOT_BATTERY_ADC_PIN) != (PROBOT_ESTOP_ENABLE_PIN),
-    "[PB-E104] PROBOT_BATTERY_ADC_PIN, PROBOT_ESTOP_ENABLE_PIN ile cakisiyor — acil durdurma hatti ADC'ye devredilemez. Docs: probotstudio.com/docs/hatalar/#pb-e104");
+    "[PB-E104] PROBOT_BATTERY_ADC_PIN, PROBOT_ESTOP_ENABLE_PIN ile cakisiyor: acil durdurma hatti ADC'ye devredilemez. Docs: probotstudio.com/docs/hatalar/#pb-e104");
   #endif
   #ifdef PROBOT_RSL_PIN
   static_assert((PROBOT_BATTERY_ADC_PIN) != (PROBOT_RSL_PIN),
@@ -70,20 +70,31 @@
   #if defined(PROBOT_BATTERY_INA_SDA) != defined(PROBOT_BATTERY_INA_SCL)
   #error "[PB-E105] I2C pinleri yarim tanimli: PROBOT_BATTERY_INA_SDA ve PROBOT_BATTERY_INA_SCL birlikte verilmeli (ya ikisi ya hicbiri). Docs: probotstudio.com/docs/hatalar/#pb-e105"
   #endif
-  #if defined(PROBOT_BATTERY_INA_SDA)
+  #ifndef PROBOT_BATTERY_INA_SDA
+  // The I2C header (J3) of the recommended Boardoza Pulse board. The core's
+  // generic ESP32-S3 pins (8 / 9) are on no Pulse header.
+  #define PROBOT_BATTERY_INA_SDA 1
+  #define PROBOT_BATTERY_INA_SCL 2
+  #endif
   static_assert((PROBOT_BATTERY_INA_SDA) != (PROBOT_BATTERY_INA_SCL),
     "[PB-E105] SDA ve SCL ayni pin olamaz. Docs: probotstudio.com/docs/hatalar/#pb-e105");
-    #ifdef PROBOT_ESTOP_ENABLE_PIN
-    static_assert((PROBOT_BATTERY_INA_SDA) != (PROBOT_ESTOP_ENABLE_PIN) &&
-                  (PROBOT_BATTERY_INA_SCL) != (PROBOT_ESTOP_ENABLE_PIN),
-      "[PB-E105] INA I2C pini PROBOT_ESTOP_ENABLE_PIN ile cakisiyor — acil durdurma hatti I2C'ye devredilemez. Docs: probotstudio.com/docs/hatalar/#pb-e105");
-    #endif
-    #ifdef PROBOT_RSL_PIN
-    static_assert((PROBOT_BATTERY_INA_SDA) != (PROBOT_RSL_PIN) &&
-                  (PROBOT_BATTERY_INA_SCL) != (PROBOT_RSL_PIN),
-      "[PB-E105] INA I2C pini PROBOT_RSL_PIN ile cakisiyor. Docs: probotstudio.com/docs/hatalar/#pb-e105");
-    #endif
+  #ifdef PROBOT_ESTOP_ENABLE_PIN
+  static_assert((PROBOT_BATTERY_INA_SDA) != (PROBOT_ESTOP_ENABLE_PIN) &&
+                (PROBOT_BATTERY_INA_SCL) != (PROBOT_ESTOP_ENABLE_PIN),
+    "[PB-E105] INA I2C pini PROBOT_ESTOP_ENABLE_PIN ile cakisiyor: acil durdurma hatti I2C'ye devredilemez. Docs: probotstudio.com/docs/hatalar/#pb-e105");
   #endif
+  #ifdef PROBOT_RSL_PIN
+  static_assert((PROBOT_BATTERY_INA_SDA) != (PROBOT_RSL_PIN) &&
+                (PROBOT_BATTERY_INA_SCL) != (PROBOT_RSL_PIN),
+    "[PB-E105] INA I2C pini PROBOT_RSL_PIN ile cakisiyor. Docs: probotstudio.com/docs/hatalar/#pb-e105");
+  #endif
+  // builtin.hpp (included later) defaults NEOPIXEL_PIN to 3, the on-board LED.
+  #ifdef NEOPIXEL_PIN
+  static_assert((PROBOT_BATTERY_INA_SDA) != (NEOPIXEL_PIN) && (PROBOT_BATTERY_INA_SCL) != (NEOPIXEL_PIN),
+  #else
+  static_assert((PROBOT_BATTERY_INA_SDA) != 3 && (PROBOT_BATTERY_INA_SCL) != 3,
+  #endif
+    "[PB-E105] INA I2C pin conflicts with NEOPIXEL_PIN (default 3). Docs: probotstudio.com/docs/hatalar/#pb-e105");
 #else
   #define PROBOT_BATTERY_ENABLED 0
 #endif
@@ -141,6 +152,12 @@ namespace detail {
     if (!(rBotK > 0.0f)) return 0.0f;
     return (rTopK + rBotK) / rBotK;
   }
+
+  // Current reading to publish: NaN means "no valid sample", so a missing
+  // or failed reading never looks like a real 0 A (no load).
+  inline float currentSample(bool ok, float amps) {
+    return (ok && amps == amps) ? amps : __builtin_nanf("");
+  }
 }
 
 #if PROBOT_BATTERY_ENABLED
@@ -151,7 +168,7 @@ namespace detail {
   inline unsigned g_lastPubDv  = ~0u;
   inline uint32_t g_lastPollMs = 0;
   inline bool     g_inited     = false;
-  inline float    g_currentA   = 0.0f;   // INA varken son akım örneği
+  inline float    g_currentA   = currentSample(false, 0.0f); // last INA current sample, NaN if none
   inline uint8_t  g_failStreak = 0;      // ardışık I2C hatası
   inline bool     g_faultAnnounced = false;
 
@@ -242,11 +259,7 @@ namespace detail {
 #if PROBOT_BATTERY_SRC_ADC
     analogSetPinAttenuation((uint8_t)PROBOT_BATTERY_ADC_PIN, ADC_11db);
 #else
-  #if defined(PROBOT_BATTERY_INA_SDA) && defined(PROBOT_BATTERY_INA_SCL)
     Wire.begin(PROBOT_BATTERY_INA_SDA, PROBOT_BATTERY_INA_SCL);
-  #else
-    Wire.begin();
-  #endif
     Wire.setClock(100000);
     Wire.setTimeOut(20); // bound each transaction when the sensor is absent
     inaConfigure();
@@ -264,9 +277,13 @@ namespace detail {
     return true;
 #else
     float v;
-    if (!inaBusVolts(v)) return false;
-    float a;
-    g_currentA = inaCurrentAmps(a) ? a : 0.0f; // okunamayan akım bayat kalmasın
+    if (!inaBusVolts(v)) {
+      g_currentA = currentSample(false, 0.0f); // a failed read must not leave a stale current
+      return false;
+    }
+    float a = 0.0f; // silences -Wmaybe-uninitialized; unread when ok is false
+    bool ok = inaCurrentAmps(a);
+    g_currentA = currentSample(ok, a);
     out = v;
     return true;
 #endif
@@ -287,7 +304,7 @@ inline void poll(uint32_t now_ms) {
     if (g_failStreak == FAIL_LIMIT) {
       // Kaynak düştü: arayüz "Veri yok"a dönsün, bir kez duyurulsun.
       g_ema = 0.0f;
-      g_currentA = 0.0f;
+      g_currentA = currentSample(false, 0.0f);
       probot::robot::state().setBatteryVoltage(now_ms, 0.0f);
       g_lastPubDv = 0;
       if (!g_faultAnnounced) {
@@ -340,7 +357,8 @@ inline void startTask() {
   }
 }
 
-// Anlık akım (A). Yalnız INA kaynağında anlamlı; diğer durumda 0.
+// Instantaneous current (A) from the INA. NaN when there is no valid sample:
+// divider source, before the first INA sample, or a failed read.
 // (+ = bataryadan çekiş; INA'nın VIN+ batarya, VIN- yük yönünde bağlıysa.)
 inline float currentAmps() { return detail::g_currentA; }
 
