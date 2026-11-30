@@ -10,6 +10,8 @@
 Rules that generated code MUST follow:
 
 - Never define `setup()` or `loop()` — the library defines them.
+- Requires the Arduino-ESP32 core 3.1.0 or newer (older cores stop with
+  PB-E111).
 - Lifecycle is the same FTC OpMode model: select Autonomous/TeleOp, then
   INIT, START, STOP. Use the main `autonomousInit/Loop/Stop` and
   `teleopInit/Loop/Stop` triples. The two loop and two stop hooks are required

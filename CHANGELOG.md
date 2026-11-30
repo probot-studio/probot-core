@@ -76,6 +76,10 @@ _(boş — 0.4.0 sonrası değişiklikler buraya)_
   seçim sırası ile README rehberi buna göre güncellendi. Bunlar sadece
   varsayılan — elle kanal seçimi (`PROBOT_WIFI_AP_CHANNEL`) değişmedi,
   1-13 arası her kanal hâlâ verilebilir.
+- The declared minimum Arduino-ESP32 core was wrong (3.0.0; the library
+  needs `wifi_ap_config_t::csa_count`, ESP-IDF 5.3). The real minimum, 3.1.0,
+  is now in `idf_component.yml` and the README and is checked at compile
+  time (PB-E111). Nothing below 3.1.0 ever built, so no working setup breaks.
 
 ## [0.3.0] — Kooperatif Yaşam Döngüsü + Acil Durdurma
 
