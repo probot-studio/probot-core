@@ -452,6 +452,8 @@ const char MAIN_page[] PROGMEM = R"=====(
     }
     .drv-x svg{width:18px;height:18px;}
     .drv-phase{font-size:1rem;font-weight:800;color:var(--ink);white-space:nowrap;}
+    /* Yer yetmezse önce bilgi etiketleri kısalır; Init/STOP/E-STOP hiç kırpılmaz */
+    .drv-phase,.drv-auto{min-width:0;overflow:hidden;text-overflow:ellipsis;}
     .drv-clock{font:800 1.05rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);}
     .drv-auto{font:800 0.72rem/1 var(--mono);font-variant-numeric:tabular-nums;color:#8a5a00;
       background:rgba(255,176,32,0.18);border-radius:6px;padding:5px 8px;white-space:nowrap;}
@@ -491,6 +493,9 @@ const char MAIN_page[] PROGMEM = R"=====(
     /* Dar yatay ekranda önce süsler feda edilir; Init/STOP/E-STOP daima kalır */
     @media (orientation:landscape) and (max-width:760px){.drv-batt{display:none;}.drv-top.has-routine .drv-clock{display:none;}}
     @media (orientation:landscape) and (max-width:640px){.drv-clock{display:none;}.drv-top{gap:7px;padding:0 8px;}}
+    /* Dikeyde çubuk 90° döner: uzunluğu ekran yüksekliğidir, aynı kurallar max-height ile */
+    @media (orientation:portrait) and (max-height:760px){.drv-batt{display:none;}}
+    @media (orientation:portrait) and (max-height:640px){.drv-clock{display:none;}.drv-top{gap:7px;padding:0 8px;}}
     /* ===== DİKEY: sürüş ekranı DİK DURMAZ — 90° döndürülür =====
        Kullanıcı telefonu dik tutsa bile sürüş arayüzü yan durur; doğal
        hareket telefonu yan çevirmektir. (Destekleyen tarayıcılarda ayrıca
@@ -498,7 +503,9 @@ const char MAIN_page[] PROGMEM = R"=====(
        stickMove içinde döndürmeye göre düzeltilir. */
     @media(orientation:portrait){
       .drive-ov{
-        width:100vh;height:100vw;
+        /* dvh: görünen yükseklik. 100vh iPhone Safari'de araç çubuğunun
+           altına taşar ve döndürülmüş çubuğun sonundaki STOP/E-STOP kaybolur. */
+        width:100vh;width:100dvh;height:100vw;
         left:100vw;top:0;
         transform:rotate(90deg);
         transform-origin:left top;
