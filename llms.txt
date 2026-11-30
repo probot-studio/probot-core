@@ -14,10 +14,16 @@ Rules that generated code MUST follow:
   INIT, START, STOP. Use the main `autonomousInit/Loop/Stop` and
   `teleopInit/Loop/Stop` triples. The two loop and two stop hooks are required
   (missing = linker error); init is optional with an empty weak default.
+- init/initLoop run at INIT, before START: never command actuators or take a
+  start timestamp (millis()) there. Put one-shot motion and timestamps in
+  `autonomousStart`/`teleopStart` (or on the first loop pass).
+- Both stop hooks must stop every actuator (a shared `stopMotors()`); an
+  empty stop hook leaves PWM running after STOP, auto expiry, Driver Station
+  timeout or emergency stop.
 - Advanced optional hooks: `autonomousInitLoop`/`teleopInitLoop` run between
   INIT and START with neutral input; `autonomousStart`/`teleopStart` run once
-  at START. Do not put these in beginner examples unless their purpose is
-  needed.
+  at START. Skip initLoop in beginner examples unless it is needed; use start
+  for one-shot motion.
 - Define `PROBOT_WIFI_AP_SSID`, `PROBOT_WIFI_AP_PASSWORD` (min 8 chars)
   and `PROBOT_WIFI_AP_CHANNEL` (1-13) BEFORE `#include <probot.h>`. For
   a fleet, give each robot a distinct fixed channel by hand. Boot-time
