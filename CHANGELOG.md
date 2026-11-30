@@ -105,6 +105,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   seçim sırası ile README rehberi buna göre güncellendi. Bunlar sadece
   varsayılan — elle kanal seçimi (`PROBOT_WIFI_AP_CHANNEL`) değişmedi,
   1-13 arası her kanal hâlâ verilebilir.
+- Joystick axes are sanitized where they enter the library: a non-finite
+  value (`nan`, `inf`, which the `/updateController` JSON fallback used to
+  accept) becomes 0 and every axis is clamped to [-1, 1].
 
 ## [0.3.0] — Kooperatif Yaşam Döngüsü + Acil Durdurma
 
