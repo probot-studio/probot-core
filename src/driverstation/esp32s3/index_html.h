@@ -477,7 +477,7 @@ const char MAIN_page[] PROGMEM = R"=====(
     .drv-stop{
       flex:none;border:1px solid var(--stop);background:#fff;color:var(--stop);border-radius:8px;
       font:800 0.8rem var(--font);letter-spacing:0.06em;padding:9px 16px;cursor:pointer;
-      box-shadow:0 2px 0 var(--stop);
+      box-shadow:0 2px 0 var(--stop);touch-action:none;
     }
     .drv-stop:active{transform:translateY(1px);box-shadow:0 1px 0 var(--stop);}
     .drv-stop[disabled]{opacity:.45;pointer-events:none;}
@@ -485,7 +485,7 @@ const char MAIN_page[] PROGMEM = R"=====(
       display:flex;align-items:center;gap:7px;flex:none;
       background:#a31515;color:#fff;border:1px solid #6d0808;border-radius:8px;
       font:800 0.8rem var(--font);letter-spacing:0.08em;padding:9px 14px;cursor:pointer;
-      box-shadow:0 2px 0 #6d0808;
+      box-shadow:0 2px 0 #6d0808;touch-action:none;
     }
     .drv-estop svg{width:14px;height:14px;fill:#fff;}
     /* Dar yatay ekranda önce süsler feda edilir; Init/STOP/E-STOP daima kalır */
@@ -1470,7 +1470,8 @@ const char MAIN_page[] PROGMEM = R"=====(
      dönerse applyState overlay'i kapatır). Gönderim başarısızsa logla ve
      birkaç kez yeniden dene — sessiz kaybolmasın. */
   function doEstop(attempt){
-    attempt=attempt||1;
+    /* Bir event nesnesi sayaç yerine geçmesin: yoksa tekrar deneme hiç çalışmaz. */
+    attempt=(typeof attempt==='number')?attempt:1;
     sendSimpleCmd('estop').then(function(r){
       if(r&&r.ok) return;
       throw new Error(r?('HTTP '+r.status):'ağ hatası');
@@ -2023,11 +2024,20 @@ const char MAIN_page[] PROGMEM = R"=====(
     delete gamepads[e.gamepad.index];
     sendNeutralFrame(); // robot 500 ms failsafe'ini beklemeden nötrle
   });
-  /* Pencere odağı/görünürlüğü gidince basılı tuşlar takılı kalmasın */
+  /* Pencere odağı/görünürlüğü gidince basılı tuşlar, dokunmatik çubuklar ve
+     ABXY takılı kalmasın: arama/uygulama geçişinde pointerup gelmeyebilir,
+     sayfa dönünce eski sapma parmak yokken yeniden gönderilirdi. */
   function releaseAllKeys(){
-    if(JSTATE.source!=='keyboard') return;
-    var had=Object.keys(kbDown).length||JSTATE.btn.some(function(b){return b;});
+    var s=JSTATE.source;
+    if(s!=='keyboard'&&s!=='touch') return;
+    var had=Object.keys(kbDown).length||JSTATE.btn.some(function(b){return b;})||
+            JSTATE.ax.some(function(a){return a!==0;});
     kbDown={};
+    if(s==='touch'){
+      resetStick('L');resetStick('R');
+      document.querySelectorAll('#drvAbxy .ab').forEach(function(b){b.classList.remove('on');});
+    }
+    for(var a=0;a<JSTATE.ax.length;a++) JSTATE.ax[a]=0;
     JSTATE.btn=JSTATE.btn.map(function(){return false;});
     if(had) sendNeutralFrame();
   }
@@ -2141,8 +2151,20 @@ const char MAIN_page[] PROGMEM = R"=====(
     if(currentPhase===0||currentPhase===5) sendMatchCommand('init');
     else if(currentPhase===1||currentPhase===3) sendMatchCommand('start');
   });
-  $id('drvStop').addEventListener('click',function(){sendMatchCommand('stop');});
-  $id('drvEstop').addEventListener('click',doEstop);
+  /* STOP ve E-STOP parmak değdiği an çalışır: diğer başparmak çubuktayken
+     mobil tarayıcılar ikinci parmağın dokunuşu için 'click' üretmeyebilir.
+     click yalnız klavye/erişilebilirlik etkinleştirmesi (detail 0) içindir. */
+  function onPress(el,fn){
+    el.addEventListener('pointerdown',function(e){
+      if(el.disabled) return;
+      e.preventDefault(); fn();
+    });
+    el.addEventListener('click',function(e){
+      if(e.detail===0&&!el.disabled) fn();
+    });
+  }
+  onPress($id('drvStop'),function(){sendMatchCommand('stop');});
+  onPress($id('drvEstop'),function(){doEstop();});
   document.querySelectorAll('#drvModes .drv-mode').forEach(function(m){
     m.addEventListener('click',function(){
       if((currentPhase===0||currentPhase===5)&&currentStatus===2) selectMode(m.dataset.mode);
