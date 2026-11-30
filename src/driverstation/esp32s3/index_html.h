@@ -119,6 +119,15 @@ const char MAIN_page[] PROGMEM = R"=====(
     .conn-signal .bar:nth-child(3){height:9px;}
     .conn-signal .bar:nth-child(4){height:13px;}
     .conn-ping,.conn-heap{font-variant-numeric:tabular-nums;font-family:var(--mono);min-width:32px;text-align:right;}
+    /* Her sayfada görünen acil durdurma (Joystick/Logs'ta başka E-STOP yok) */
+    .hdr-estop{
+      display:flex;align-items:center;gap:6px;flex:none;min-height:40px;padding:0 14px;
+      background:#a31515;color:#fff;border:1px solid #6d0808;border-radius:8px;
+      box-shadow:0 2px 0 #6d0808;font:800 0.78rem var(--font);letter-spacing:0.1em;
+      cursor:pointer;touch-action:manipulation;
+    }
+    .hdr-estop svg{width:14px;height:14px;fill:#fff;flex:none;}
+    .hdr-estop:active{transform:translateY(1px);box-shadow:0 1px 0 #6d0808;}
 
     /* [PB-E301] stall bandı — deadline miss aktifken header altında görünür */
     .err-banner{
@@ -605,6 +614,7 @@ const char MAIN_page[] PROGMEM = R"=====(
       .app-header{flex-wrap:wrap;row-gap:8px;padding:8px 14px;}
       .header-left{order:1;}
       .conn-bar{order:2;margin-left:auto;}
+      .hdr-estop{order:2;}
       nav{order:3;width:100%;margin-right:0;gap:20px;padding-top:8px;border-top:1px solid var(--line);}
     }
     @media(max-width:560px){
@@ -622,6 +632,7 @@ const char MAIN_page[] PROGMEM = R"=====(
       .toolchip{display:none;}
       .conn-ping,.conn-heap{display:none;}
       .header-left h1{font-size:1rem;}
+      .hdr-estop{padding:0 10px;letter-spacing:0.06em;}
     }
 
     /* ===== TELEFON YATAY (kısa ekran): sürüş düzeni =====
@@ -685,6 +696,10 @@ const char MAIN_page[] PROGMEM = R"=====(
         <span class="conn-ping" id="connPing">--</span>
         <span class="conn-heap" id="connHeap">--</span>
       </div>
+      <button class="hdr-estop" id="hdrEstop" aria-label="Acil durdurma (E-STOP)" title="Acil durdurma (Space)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 2h8.4L22 7.8v8.4L16.2 22H7.8L2 16.2V7.8L7.8 2z"/></svg>
+        E-STOP
+      </button>
     </header>
 
     <div class="err-banner" id="dmBanner" hidden>
@@ -2024,6 +2039,7 @@ const char MAIN_page[] PROGMEM = R"=====(
   }
   onPress($id('drvStop'),function(){sendMatchCommand('stop');});
   onPress($id('drvEstop'),function(){doEstop();});
+  onPress($id('hdrEstop'),function(){doEstop();});
   document.querySelectorAll('#drvModes .drv-mode').forEach(function(m){
     m.addEventListener('click',function(){
       if((currentPhase===0||currentPhase===5)&&currentStatus===2) selectMode(m.dataset.mode);
