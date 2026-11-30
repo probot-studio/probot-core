@@ -6,6 +6,17 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
 
 ---
 
+## [0.3.1] - 2026-11-30
+
+### Fixed
+- Builds again on Arduino-ESP32 core 4.0 (ESP-IDF 6.0), which removed
+  `WIFI_BW_HT20`.
+- Builds on Arduino-ESP32 core 3.1, whose lwip has no
+  `IN6_IS_ADDR_V4MAPPED`; the Driver Station checks IPv4-mapped
+  addresses itself.
+
+---
+
 ## [0.3.0] — Kooperatif Yaşam Döngüsü + Acil Durdurma
 
 Güvenlik/yaşam döngüsü yeniden tasarımı. Issue #21'deki donma sınıfını
