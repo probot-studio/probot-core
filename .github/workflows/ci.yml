@@ -71,6 +71,8 @@ jobs:
             ./tests/control_tests
           else
             make build EXAMPLE=all
+            # No example enables the INA battery sensor; compile its code path too.
+            make build EXAMPLE=JoystickTest EXTRA_FLAGS=-DPROBOT_BATTERY_INA=226 BUILD_TAG=-ina
             make tests/control_tests
             ./tests/control_tests
           fi
