@@ -122,6 +122,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   needs `wifi_ap_config_t::csa_count`, ESP-IDF 5.3). The real minimum, 3.1.0,
   is now in `idf_component.yml` and the README and is checked at compile
   time (PB-E111). Nothing below 3.1.0 ever built, so no working setup breaks.
+- **Published packages contain only the library, examples and docs.**
+  `library.json` (`export.exclude`) and `idf_component.yml` (`files.exclude`)
+  keep tests, tools, CI files, agent notes and local working folders out of
+  the PlatformIO and ESP-IDF packages.
 
 ## [0.3.0] — Kooperatif Yaşam Döngüsü + Acil Durdurma
 

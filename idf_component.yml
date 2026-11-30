@@ -6,3 +6,21 @@ dependencies:
     version: ">=5.3"
   espressif/arduino-esp32:
     version: ">=3.1.0"
+files:
+  # Keep repository tooling, agent notes and local working folders out of
+  # the published component; only the library, examples and docs ship.
+  exclude:
+    - ".git"
+    - ".gitignore"
+    - ".build/**/*"
+    - ".claude/**/*"
+    - ".github/**/*"
+    - ".theia/**/*"
+    - "AGENTS.md"
+    - "CLAUDE.md"
+    - "Makefile"
+    - "connection-test/**/*"
+    - "review/**/*"
+    - "tests/**/*"
+    - "tools/**/*"
+    - "tuna_test/**/*"
