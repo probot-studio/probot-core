@@ -76,6 +76,10 @@ _(boş — 0.4.0 sonrası değişiklikler buraya)_
   seçim sırası ile README rehberi buna göre güncellendi. Bunlar sadece
   varsayılan — elle kanal seçimi (`PROBOT_WIFI_AP_CHANNEL`) değişmedi,
   1-13 arası her kanal hâlâ verilebilir.
+- **Published packages contain only the library, examples and docs.**
+  `library.json` (`export.exclude`) and `idf_component.yml` (`files.exclude`)
+  keep tests, tools, CI files, agent notes and local working folders out of
+  the PlatformIO and ESP-IDF packages.
 
 ## [0.3.0] — Kooperatif Yaşam Döngüsü + Acil Durdurma
 

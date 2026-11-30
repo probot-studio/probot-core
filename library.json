@@ -12,6 +12,24 @@
     }
   ],
   "description": "ESP32-S3 communication library for robotics: driver station, WiFi AP, WebSocket joystick, telemetry, and match state management.",
+  "export": {
+    "exclude": [
+      ".git",
+      ".gitignore",
+      ".build",
+      ".claude",
+      ".github",
+      ".theia",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "Makefile",
+      "connection-test",
+      "review",
+      "tests",
+      "tools",
+      "tuna_test"
+    ]
+  },
   "frameworks": "arduino",
   "keywords": [
     "robotics",
