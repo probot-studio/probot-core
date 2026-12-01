@@ -61,7 +61,7 @@ includes the modules). Namespace `probot`.
 | `src/driverstation/esp32s3/driver_station_esp32.hpp`, `ws_joystick.hpp` | WiFi AP, httpd, HTTP/WS protocol, captive portal, channel selection |
 | `src/driverstation/esp32s3/index_html.h` | The Driver Station web UI as one raw string in PROGMEM |
 | `tests/` | Host unit tests (custom harness) with Arduino/FreeRTOS stubs in `tests/stubs/` |
-| `examples/` | `JoystickTest`, `TankDrive`, `ServoTest` sketches |
+| `examples/` | `JoystickTest`, `TankDrive`, `L298NDrive`, `ServoTest` sketches |
 | `tools/sync_version.py` | Propagates `VERSION` into metadata and doc headers |
 
 The lifecycle is cooperative: one persistent user task observes the desired state only at

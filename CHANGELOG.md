@@ -8,7 +8,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
 
 ## [Unreleased]
 
-_(boş — 0.4.0 sonrası değişiklikler buraya)_
+### Added
+- `L298NDrive` example: tank drive with an L298N driver, with pins for the
+  ESP32-S3 and the classic ESP32 DevKit (30 pin). CI also compiles it for the
+  classic ESP32; that chip is still not an official target.
 
 ## [0.4.0] — Probot Studio Uyumu — 2026-07-17
 

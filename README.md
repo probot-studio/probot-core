@@ -99,6 +99,7 @@ void autonomousStop() {}           // stop safely every time Auto is left
 |---|---|
 | `JoystickTest` | Prints axis/button values to Serial and the telemetry panel. Good first test. |
 | `TankDrive` | Two-motor tank drive (BTS7960/IBT-2 style driver). A template for motor code. |
+| `L298NDrive` | Two-motor tank drive with an L298N driver (EN + IN1/IN2 per motor). Pins for the ESP32-S3 and the classic ESP32 DevKit; the classic ESP32 is compile-checked in CI but not an official target. |
 | `ServoTest` | Servo control from the joystick: the correct jitter-free way to drive servos. |
 
 ## Configuration macros

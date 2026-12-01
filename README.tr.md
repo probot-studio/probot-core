@@ -61,6 +61,7 @@ void autonomousStop() {}           // Auto'dan her çıkışta güvenli durdur
 |---|---|
 | `JoystickTest` | Eksen/buton değerlerini Serial'e ve telemetri paneline basar. İlk deneme için. |
 | `TankDrive` | Çift motor tank sürüşü (BTS7960/IBT-2 tarzı sürücü). Motor kodunun şablonu. |
+| `L298NDrive` | L298N sürücüyle çift motor tank sürüşü (motor başına EN + IN1/IN2). ESP32-S3 ve klasik ESP32 DevKit pinleri var; klasik ESP32 CI'da yalnız derleniyor, resmi hedef değil. |
 | `ServoTest` | Joystick ile servo kontrolü — titreşimsiz servo kullanımının doğru yolu. |
 
 ## Ayar makroları
