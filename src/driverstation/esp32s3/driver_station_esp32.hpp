@@ -247,6 +247,7 @@ namespace probot::driverstation::esp32 {
       registerUri("/updateController", HTTP_POST, handleUpdateController);
       registerUri("/robotControl",     HTTP_GET,  handleRobotControl);
       registerUri("/setChannel",       HTTP_GET,  handleSetChannel);
+      if (::preMatchChecks) registerUri("/checks", HTTP_GET, handleChecks);
       registerUri("/getState",         HTTP_GET,  handleGetState);
       registerUri("/getBattery",       HTTP_GET,  handleGetBattery);
       registerUri("/telemetry",        HTTP_GET,  handleTelemetry);
@@ -425,6 +426,38 @@ namespace probot::driverstation::esp32 {
     // Streams 'S' (state+health JSON, also the heartbeat) and 'T'
     // (telemetry text) frames so the page never polls over HTTP.
 
+    static size_t appendCheckSession(char* out, size_t cap, size_t n, const robot::StateSnapshot& s) {
+      if (!::preMatchChecks || !core::isInitPhase(s.phase) || s.status != robot::Status::INIT ||
+          !n || n >= cap || out[n - 1] != '}') return n;
+      const int added = snprintf(out + n - 1, cap - n + 1, ",\"checks\":%lu}",
+                                 (unsigned long)checks::detail::session());
+      if (added <= 0 || size_t(added) >= cap - n + 1) {
+        out[n - 1] = '}';
+        out[n] = '\0';
+        return n;
+      }
+      return n - 1 + size_t(added);
+    }
+
+    static esp_err_t handleChecks(httpd_req_t* req) {
+      auto* ds = self(req);
+      if (!ds->enforceOwner(req)) return ESP_OK;
+      auto s = ds->_rs.read();
+      if (!core::isInitPhase(s.phase) || s.status != robot::Status::INIT) {
+        httpd_resp_set_status(req, "409 Conflict");
+        return httpd_resp_send(req, "Checks require INIT", HTTPD_RESP_USE_STRLEN);
+      }
+      auto snapshot = checks::detail::snapshot();
+      if (s.deadlineMiss) snapshot.complete = false;
+      char buf[checks::detail::JSON_CAPACITY];
+      if (!checks::detail::toJson(snapshot, buf, sizeof(buf))) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Checklist overflow");
+      }
+      httpd_resp_set_type(req, "application/json");
+      httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+      return httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
+    }
+
     size_t buildStateHealthJson(char* out, size_t out_size, const robot::StateSnapshot& s, uint32_t now) {
       uint32_t joyLast = _gs.lastWriteMs();
       long joyAge = -1;
@@ -454,7 +487,7 @@ namespace probot::driverstation::esp32 {
         (long)diag::g_sta_count,
         (unsigned)diag::g_last_disc_reason);
       if (n < 0) return 0;
-      return ((size_t)n >= out_size) ? out_size - 1 : (size_t)n;
+      return appendCheckSession(out, out_size, ((size_t)n >= out_size) ? out_size - 1 : (size_t)n, s);
     }
 
     static void pushTaskEntry(void* arg) {
@@ -802,7 +835,8 @@ namespace probot::driverstation::esp32 {
       } else if (strcmp(cmd, "start") == 0) {
         if (!core::canAcceptStart(s.phase, s.status)) return conflict("[PB-E409] START requires INIT — docs/hatalar#pb-e409");
         if (autoLen > 0) ds->_rs.setAutoPeriodSeconds(now, autoLen);
-        ds->_rs.setStatus(now, robot::Status::START);
+        if (!checks::detail::commitStart(now, ds->_rs, s.phase))
+          return conflict("START refused: check readiness and INIT state");
       } else if (strcmp(cmd, "stop") == 0) {
         if (!core::canAcceptStop(s.phase, s.status)) return conflict("[PB-E409] STOP requires INIT or RUN — docs/hatalar#pb-e409");
         ds->_rs.setStatus(now, robot::Status::STOP);
@@ -875,7 +909,7 @@ namespace probot::driverstation::esp32 {
 
       auto s = ds->_rs.read();
       unsigned battDv = batteryDecivolts(s);
-      char buf[192];
+      char buf[256];
       snprintf(buf, sizeof(buf),
                "{\"status\":%u,\"phase\":%u,\"selectedMode\":\"%s\",\"autoPeriodSeconds\":%d,\"autoRemainingMs\":%u,\"batt\":%u.%u,\"estop\":%s}",
                static_cast<unsigned>(s.status),
@@ -886,6 +920,7 @@ namespace probot::driverstation::esp32 {
                battDv / 10, battDv % 10,
                __atomic_load_n(&probot::robot::g_estop_latched, __ATOMIC_SEQ_CST) ? "true" : "false");
 
+      appendCheckSession(buf, sizeof(buf), strlen(buf), s);
       httpd_resp_set_type(req, "application/json");
       httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);
       return ESP_OK;

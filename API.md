@@ -85,6 +85,27 @@ deadline'ına tabidir.
 `autonomousStart()` / `teleopStart()` START anındaki bir kerelik zaman damgası
 veya state reset işi içindir. Çoğu robotta `loop()`un ilk turu yeterlidir.
 
+## Maç öncesi kontroller
+
+İsteğe bağlı `preMatchChecks()`, seçili modun her InitLoop çağrısından sonra kullanıcı görevinde çalışır. Önceden ölçülen değerleri kullanın. Bekleme, motor komutu veya başka görevlerden `set` çağrısı yapmayın.
+
+```cpp
+void preMatchChecks() {
+  using probot::checks::State;
+  if (probot::checks::mode() == probot::robot::OpMode::AUTO) {
+    probot::checks::set("IMU", imuReady, "Kalibrasyon");
+  }
+  probot::checks::set("Kamera", cameraReady ? State::Ready : State::Warning);
+}
+```
+
+`imuReady` ve `cameraReady` örnek değişkenlerdir. Her çağrıda tüm koşulları yeniden bildirin. Boş liste o modda koşul olmadığı anlamına gelir. Henüz ölçüm yoksa satırı atlamak yerine `State::Pending` gönderin.
+
+- `Ready` veya `true` hazır, `Warning` uyarıdır. İkisi de START'a izin verir. `Blocked` veya `false` ve `Pending` START'ı engeller. Boolean biçimindeki açıklama yalnızca başarısızlıkta gösterilir.
+- En fazla 8 benzersiz ad (1-23 bayt) ve her birine en fazla 47 bayt açıklama, UTF-8. Boş veya yalnızca boşluk içeren adlar ve ASCII kontrol karakterleri geçersizdir. Geçersiz tanım `false` döndürür ve o turda START engellenir.
+- Her INIT yeni bir oturum açar. İlk tam rapor gelene kadar START engellenir. Firmware START anında tekrar kontrol eder. Çalışma sırasında denetim yapılmaz. STOP ve acil durdurma bağımsızdır.
+- Yalnızca hook varsa INIT sırasında `S` ve `/getState` verisine `checks` oturum numarası eklenir. Driver Station sahibi `GET /checks` ile `session`, `complete`, `invalid`, `ready` ve `items` alır. Satırlar `[ad,durum,açıklama]` biçimindedir. Durumlar sırasıyla 0 Pending, 1 Ready, 2 Warning, 3 Blocked. Başka oturumun raporu kullanılmaz.
+
 ## Joystick
 
 ```cpp

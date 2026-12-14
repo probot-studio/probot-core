@@ -211,6 +211,12 @@ const char MAIN_page[] PROGMEM = R"=====(
     .w-phase .mc-top{flex:1;} /* renkli blok karttaki tüm alanı doldurur — altta boşluk kalmaz */
     /* --- MATCH CONTROL (sadece kontroller) --- */
     .w-control{gap:10px;}
+    #checkList{max-height:140px;overflow:auto;font-size:13px;overflow-wrap:anywhere;}
+    #checkList li{padding:4px 0;list-style:none;border-top:1px solid #ddd;}
+    #checkList [data-state="3"]{color:#af221c;}
+    #checkList [data-state="1"]{color:#176931;}
+    #checkList [data-state="2"]{color:#875500;}
+    #checkList ul{padding:0;margin:4px 0;}
     /* Faz bloğu — geniş, faz-renkli karo */
     .mc-top{
       display:flex;align-items:center;justify-content:space-between;gap:14px;
@@ -780,6 +786,10 @@ const char MAIN_page[] PROGMEM = R"=====(
                 </div>
               </div>
             </div>
+            <div id="checkList" hidden>
+              <strong id="checkSummary" role="status" aria-live="polite"></strong>
+              <ul id="checkItems"></ul>
+            </div>
             <div class="mc-bottom">
               <button id="estopButton" class="btn btn-estop">
                 <svg class="oct" viewBox="0 0 24 24"><path d="M7.8 2h8.4L22 7.8v8.4L16.2 22H7.8L2 16.2V7.8L7.8 2z"/></svg>
@@ -1169,6 +1179,55 @@ const char MAIN_page[] PROGMEM = R"=====(
 
   /* ---- STATE RENDER ---- */
   var PHASE_EVENT=['Stopped','Auto Init','Autonomous','TeleOp Init','TeleOp','Transition'];
+  // The robot advertises a nonzero session only during an opted-in INIT.
+  // Never let a delayed response re-enable a later session.
+  var checkSession=0, checkReady=false, checkRequest=null, checkTimer=null;
+  function checkStatus(message,ready,items){
+    checkReady=ready;
+    var summary=$id('checkSummary');
+    if(summary.textContent!==message) summary.textContent=message;
+    var list=$id('checkItems');
+    list.textContent='';
+    (items||[]).forEach(function(row){
+      var item=document.createElement('li');
+      item.dataset.state=String(row[1]);
+      item.textContent=row[0]+' · '+['Bekleniyor','Hazır','Uyarı','Engellendi'][row[1]]+(row[2]?' · '+row[2]:'');
+      list.appendChild(item);
+    });
+    renderMC();
+  }
+  function fetchChecks(){
+    if(!checkSession||checkRequest) return;
+    var session=checkSession,ac=new AbortController();
+    checkRequest=ac;
+    var tid=setTimeout(function(){ac.abort();},1500);
+    fetch('/checks',{cache:'no-store',signal:ac.signal}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.json();
+    }).then(function(d){
+      if(checkRequest!==ac) return;
+      if(d.session!==session||!d.complete) checkStatus('Kontroller bekleniyor',false);
+      else if(d.invalid) checkStatus('Kontrol tanımlarını düzeltin',false,d.items);
+      else checkStatus(d.ready?'Başlamaya hazır':'Başlangıç için kontrolleri tamamlayın',d.ready===true,d.items);
+    }).catch(function(){
+      if(checkRequest===ac) checkStatus('Kontroller alınamadı, tekrar deneniyor',false);
+    }).then(function(){
+      clearTimeout(tid);
+      if(checkRequest!==ac) return;
+      checkRequest=null;
+      checkTimer=setTimeout(fetchChecks,500);
+    });
+  }
+  function syncChecks(next){
+    if(checkSession===next) return;
+    checkSession=next;
+    clearTimeout(checkTimer);
+    if(checkRequest) checkRequest.abort();
+    checkRequest=null;
+    $id('checkList').hidden=!next;
+    checkStatus(next?'Kontroller bekleniyor':'',false);
+    if(next) fetchChecks();
+  }
   function applyState(data){
     if(!data) return;
 
@@ -1230,6 +1289,7 @@ const char MAIN_page[] PROGMEM = R"=====(
       setPhase('standby');
     }
 
+    syncChecks(!estopped && currentStatus===0 ? (data.checks||0) : 0);
     if(typeof data.batt==='number') updateBattery(data.batt);
     renderMC();
     updateLights();
@@ -1261,12 +1321,13 @@ const char MAIN_page[] PROGMEM = R"=====(
       en.textContent='Start';
       en.disabled=true;
     }
+    if(inInit&&checkSession&&!checkReady) en.disabled=true;
     var stopOk=inInit||inRun||currentStatus!==2; // firmware canAcceptStop: an accepted INIT/START is still pending
     $id('mcDisable').disabled=!stopOk;
 
     /* sürüş ekranındaki maç kontrolü ana kontrollerin aynasıdır */
     var drvInit=$id('drvInit');
-    drvInit.textContent=en.textContent;
+    drvInit.textContent=inInit&&checkSession&&!checkReady?'Bekle':en.textContent;
     drvInit.disabled=en.disabled;
     $id('drvStop').disabled=!stopOk;
     $id('drvModes').classList.toggle('locked',!modeSelectable);

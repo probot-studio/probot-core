@@ -44,6 +44,8 @@ Rules that generated code MUST follow:
   feed it manually with `probot::setBatteryVoltage(v)` or the UI shows
   "Veri yok". INA current: `probot::io::battery::currentAmps()`.
 
+Optional `void preMatchChecks()` after each INIT loop: call `probot::checks::set("IMU", imuReady, "Calibrating")` every pass. Up to eight unique names (23 bytes), notes up to 47 bytes. Use `probot::checks::mode()` for mode-specific checks. Pending and Blocked prevent START, Warning and Ready allow it. An empty report allows START. See examples/PreMatchChecks.
+
 ## Docs
 
 - [API reference](https://raw.githubusercontent.com/probot-studio/probot-core/stable/API.md): complete API, lifecycle, HTTP/WS protocol

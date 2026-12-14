@@ -62,6 +62,9 @@ void autonomousStop() {}           // Auto'dan her çıkışta güvenli durdur
 | `JoystickTest` | Eksen/buton değerlerini Serial'e ve telemetri paneline basar. İlk deneme için. |
 | `TankDrive` | Çift motor tank sürüşü (BTS7960/IBT-2 tarzı sürücü). Motor kodunun şablonu. |
 | `ServoTest` | Joystick ile servo kontrolü — titreşimsiz servo kullanımının doğru yolu. |
+| `PreMatchChecks` | Hareket üretmeden moda göre START koşullarını gösterir. |
+
+İsteğe bağlı `void preMatchChecks()` içinde her INIT döngüsünde `probot::checks::set("IMU", imuReady, "Kalibrasyon")` gibi kontroller bildirin. Bekleyen veya başarısız koşullar START'ı engeller. Uyarılar yalnızca bilgi verir. [API](API.md) sınırları açıklar.
 
 ## Ayar makroları
 
