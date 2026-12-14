@@ -51,6 +51,21 @@ namespace {
   }
 }
 
+TEST_CASE(autonomous_save_failure_retry_and_reset_are_visible_to_clients){
+  auto& r = leftRightCatalog();
+  EXPECT_TRUE(r.select("right"));
+  const auto failed = r.recordSave(false);
+  EXPECT_TRUE(r.selectionState().unsaved && r.selectionState().revision == failed);
+  EXPECT_TRUE(contains(modesJson(), "\"autoUnsaved\":true"));
+  EXPECT_TRUE(r.select("right"));
+  EXPECT_TRUE(r.recordSave(true) > failed);
+  EXPECT_TRUE(!r.snapshot().unsaved);
+  EXPECT_TRUE(contains(modesJson(), "\"autoUnsaved\":false"));
+  r.recordSave(false);
+  leftRightCatalog();
+  EXPECT_TRUE(!r.selectionState().unsaved && r.snapshot().revision == 0);
+}
+
 TEST_CASE(autonomous_registry_register_select_and_dispatch){
   auto& registry = leftRightCatalog();
   auto snap = registry.snapshot();

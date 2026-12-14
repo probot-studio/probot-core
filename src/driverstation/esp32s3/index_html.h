@@ -778,6 +778,7 @@ const char MAIN_page[] PROGMEM = R"=====(
                   <label class="step-lbl" for="autoRoutine">Otonom rutini</label>
                   <select id="autoRoutine"></select>
                   <div class="ac-note" id="autoRoutineNote" aria-live="polite"></div>
+                  <button id="retryAutoSave" type="button" class="btn" hidden>Tekrar kaydet</button>
                 </div>
                 <div class="ac-row">
                   <span class="step-lbl">Autonomous süresi</span>
@@ -1296,12 +1297,20 @@ const char MAIN_page[] PROGMEM = R"=====(
      Katalog firmware'de boot'ta kaydedilir (/getAutoModes). Seçim robota
      gönderilir ve robot teyit edince geçerli olur (NVS'e de yazılır);
      Start teyitli rutinin id'sini taşır. */
-  var autoChooser={inUse:false,error:null,modes:[],confirmed:'',busy:false,loading:false,loaded:false,holdUntil:0};
+  var autoChooser={inUse:false,error:null,modes:[],confirmed:'',busy:false,loading:false,loaded:false,holdUntil:0,epoch:0,revision:null,unsaved:false};
   var AUTO_ERR={invalid_id:'geçersiz kimlik',invalid_label:'geçersiz görünen ad',missing_callback:'eksik callback',
     duplicate_id:'tekrarlanan kimlik',multiple_defaults:'birden fazla varsayılan',too_many_routines:'8 rutin sınırı aşıldı'};
   function autoRoutineLabel(id){
     for(var i=0;i<autoChooser.modes.length;i++) if(autoChooser.modes[i].id===id) return autoChooser.modes[i].label;
     return null;
+  }
+  // Revisions are scoped to a boot. A fresh connection reloads the catalog.
+  function acceptAutoRevision(data){
+    if(typeof data.autoRev!=='number') return true;
+    if(autoChooser.revision!==null && ((data.autoRev-autoChooser.revision)|0)<0) return false;
+    autoChooser.revision=data.autoRev;
+    autoChooser.unsaved=data.autoUnsaved===true||data.saved===false;
+    return true;
   }
   function autoChooserBlocksStart(){
     return autoChooser.inUse&&(!!autoChooser.error||!autoChooser.confirmed||autoChooser.busy);
@@ -1323,6 +1332,13 @@ const char MAIN_page[] PROGMEM = R"=====(
     }else if(autoChooser.busy) msg='Seçim gönderiliyor...';
     else if(!autoChooser.confirmed){msg='Otonom Start için bir rutin seçin.';err=true;}
     else msg='Seçili: '+(autoRoutineLabel(autoChooser.confirmed)||autoChooser.confirmed)+(running?' (koşu boyunca kilitli)':'');
+    var retry=$id('retryAutoSave');
+    retry.hidden=!autoChooser.unsaved||!autoChooser.confirmed||!!autoChooser.error;
+    retry.disabled=sel.disabled;
+    if(!retry.hidden&&!autoChooser.busy){
+      msg+=' Kalıcı kayıt başarısız. Yeniden başlatınca seçim değişebilir.';
+      err=true;
+    }
     note.textContent=msg;
     note.classList.toggle('err',err);
   }
@@ -1343,7 +1359,8 @@ const char MAIN_page[] PROGMEM = R"=====(
     el.classList.toggle('err',err);
   }
   function loadAutoModes(){
-    if(autoChooser.loading) return;
+    if(autoChooser.loading||autoChooser.busy) return;
+    var epoch=autoChooser.epoch;
     autoChooser.loading=true;
     var ac=new AbortController();
     var tid=setTimeout(function(){ac.abort();},3000);
@@ -1353,10 +1370,16 @@ const char MAIN_page[] PROGMEM = R"=====(
       return r.json();
     }).then(function(d){
       autoChooser.loading=false;
+      if(epoch!==autoChooser.epoch||autoChooser.busy||!acceptAutoRevision(d)) return;
       autoChooser.loaded=true;
       autoChooser.inUse=(d.supported===true);
       autoChooser.error=(d.registrationError===true)?(d.error||{code:'unknown',id:''}):null;
       autoChooser.modes=Array.isArray(d.modes)?d.modes:[];
+      var names=autoChooser.modes.map(function(m){return m.label.trim().replace(/\s+/g,' ');});
+      autoChooser.modes.forEach(function(m,i){
+        var label=names[i];
+        m.label=!label?m.id:(names.indexOf(label)!==names.lastIndexOf(label)?label+' ('+m.id+')':label);
+      });
       autoChooser.confirmed=(typeof d.selected==='string')?d.selected:'';
       var sel=$id('autoRoutine');
       sel.innerHTML='';
@@ -1385,10 +1408,13 @@ const char MAIN_page[] PROGMEM = R"=====(
     }
     /* Seçim yanıtından önce alınmış eski bir S frame'i seçimi bir an geri
        almasın (Start o arada 409 MISMATCH alırdı). */
-    if(!autoChooser.busy&&Date.now()>=autoChooser.holdUntil) autoChooser.confirmed=sid;
+    if(autoChooser.busy||!acceptAutoRevision(data)) return;
+    if(typeof data.autoRev==='number'||Date.now()>=autoChooser.holdUntil) autoChooser.confirmed=sid;
   }
-  function selectAutoRoutine(id){
-    if(autoChooser.busy||!id||id===autoChooser.confirmed) return;
+  function selectAutoRoutine(id,retry){
+    if(autoChooser.busy||!id||$id('autoRoutine').disabled) return;
+    if(id===autoChooser.confirmed&&!(retry&&autoChooser.unsaved)) return;
+    ++autoChooser.epoch;
     autoChooser.busy=true;
     renderMC();
     var ac=new AbortController();
@@ -1398,6 +1424,8 @@ const char MAIN_page[] PROGMEM = R"=====(
       if(!r.ok) return r.text().then(function(t){throw new Error(r.status+' '+t);});
       return r.json();
     }).then(function(d){
+      if(!acceptAutoRevision(d)) return;
+      autoChooser.unsaved=d.saved===false;
       autoChooser.confirmed=d.selectedAutoId||'';
       autoChooser.holdUntil=Date.now()+600;
       evlog('info','Otonom rutini: '+(autoRoutineLabel(autoChooser.confirmed)||autoChooser.confirmed)+(d.saved===false?' (kalıcı kayıt başarısız)':''));
@@ -1412,6 +1440,7 @@ const char MAIN_page[] PROGMEM = R"=====(
   /* Seçimden sonra odak listede kalmasın: Safari'de Init/Start tıklaması
      odağı almaz; odak listede kalırsa Space (E-STOP) ve klavye sürüşü
      listeye gider, ok tuşları rutini sessizce değiştirir. */
+  $id('retryAutoSave').addEventListener('click',function(){selectAutoRoutine(autoChooser.confirmed,true);});
   $id('autoRoutine').addEventListener('change',function(e){e.target.blur();selectAutoRoutine(e.target.value);});
 
   function sendMatchCommand(cmd){
@@ -1878,7 +1907,7 @@ const char MAIN_page[] PROGMEM = R"=====(
     try{
       var ws=new WebSocket('ws://'+location.host+'/joystick');
       ws.binaryType='arraybuffer';
-      ws.onopen=function(){wsConnected=true;wsLastActivity=performance.now();evlog('info','WebSocket bağlandı');updateDebugPanel();loadAutoModes();};
+      ws.onopen=function(){autoChooser.revision=null;wsConnected=true;wsLastActivity=performance.now();evlog('info','WebSocket bağlandı');updateDebugPanel();loadAutoModes();};
       ws.onclose=function(){wsConnected=false;wsJoystick=null;scheduleReconnect();updateDebugPanel();};
       ws.onerror=function(){wsConnected=false;};
       ws.onmessage=handleWsMessage;

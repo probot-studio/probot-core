@@ -66,3 +66,5 @@ Rules that generated code MUST follow:
 - [JoystickTest](https://raw.githubusercontent.com/probot-studio/probot-core/stable/examples/JoystickTest/JoystickTest.ino): read axes/buttons, print telemetry
 - [TankDrive](https://raw.githubusercontent.com/probot-studio/probot-core/stable/examples/TankDrive/TankDrive.ino): two-motor drive with an H-bridge (BTS7960-style)
 - [ServoTest](https://raw.githubusercontent.com/probot-studio/probot-core/stable/examples/ServoTest/ServoTest.ino): jitter-free servo control from the joystick
+
+AutoChooser: saved=false means volatile selection. Retry the same id before START. Ignore earlier autoRev values within a boot.

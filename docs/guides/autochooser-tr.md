@@ -70,6 +70,11 @@ Boşluklu veya Türkçe bir ad göstermek istiyorsanız uzun formu kullanın: `a
 
 Seçim robotun kalıcı belleğine (NVS) yazılır: reset, brownout veya güç kesintisinden sonra robot son seçimle açılır. Yüklenen yeni sketch'te o id artık yoksa varsayılan rutine dönülür (varsayılan yoksa seçim boş kalır).
 
+Kayıt başarısız olursa seçiminiz bu açılışta kullanılabilir. Kartta uyarı
+görürsünüz. Robot dururken veya START öncesinde **Tekrar kaydet** düğmesine
+basın. Uyarı kalkmadan robotu yeniden başlatırsanız önceki seçim yüklenebilir.
+Aynı adı taşıyan rutinler kimlikleriyle birlikte gösterilir.
+
 Seçim şu durumlarda yapılabilir: robot dururken, mod geçişinde veya INIT sonrasında Start'a basılmadan önce. Koşu sırasında veya Start kabul edildikten sonra robot seçimi `PB-E409` ile reddeder.
 
 ## 5. Kayıt hataları

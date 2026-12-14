@@ -473,7 +473,7 @@ namespace probot::driverstation::esp32 {
         "{\"status\":%u,\"phase\":%u,\"selectedMode\":\"%s\",\"autoPeriodSeconds\":%d,"
         "\"autoRemainingMs\":%u,\"batt\":%u.%u,\"rssi\":%d,\"up\":%lu,\"heap\":%lu,\"dm\":%s,"
         "\"estop\":%s,\"joyAgeMs\":%ld,\"sta\":%ld,\"disc\":%u,"
-        "\"autoChooser\":%s,\"autoChooserError\":%s,\"selectedAutoId\":\"%s\"}",
+        "\"autoChooser\":%s,\"autoChooserError\":%s,\"selectedAutoId\":\"%s\",\"autoRev\":%lu,\"autoUnsaved\":%s}",
         static_cast<unsigned>(s.status),
         static_cast<unsigned>(s.phase),
         opModeName(s.selectedMode),
@@ -490,7 +490,7 @@ namespace probot::driverstation::esp32 {
         (unsigned)diag::g_last_disc_reason,
         autos.inUse ? "true" : "false",
         autos.error ? "true" : "false",
-        autos.selectedId);
+        autos.selectedId, (unsigned long)autos.revision, autos.unsaved ? "true" : "false");
       if (n < 0) return 0;
       return ((size_t)n >= out_size) ? out_size - 1 : (size_t)n;
     }
@@ -894,10 +894,11 @@ namespace probot::driverstation::esp32 {
         return ESP_OK;
       }
       const bool saved = saveAutoSelection(autoId);
+      const uint32_t revision = autos.recordSave(saved);
       _rs.touch(now);   // push the new selection in the next 'S' frame
-      char response[80];
-      snprintf(response, sizeof(response), "{\"ok\":true,\"selectedAutoId\":\"%s\",\"saved\":%s}",
-               autoId, saved ? "true" : "false");
+      char response[112];
+      snprintf(response, sizeof(response), "{\"ok\":true,\"selectedAutoId\":\"%s\",\"saved\":%s,\"autoRev\":%lu}",
+               autoId, saved ? "true" : "false", (unsigned long)revision);
       httpd_resp_set_type(req, "application/json");
       httpd_resp_send(req, response, HTTPD_RESP_USE_STRLEN);
       return ESP_OK;
@@ -979,10 +980,10 @@ namespace probot::driverstation::esp32 {
       auto s = ds->_rs.read();
       unsigned battDv = batteryDecivolts(s);
       const auto autos = probot::autonomous::registry().selectionState();
-      char buf[288];
+      char buf[352];
       snprintf(buf, sizeof(buf),
                "{\"status\":%u,\"phase\":%u,\"selectedMode\":\"%s\",\"autoPeriodSeconds\":%d,\"autoRemainingMs\":%u,\"batt\":%u.%u,\"estop\":%s,"
-               "\"autoChooser\":%s,\"autoChooserError\":%s,\"selectedAutoId\":\"%s\"}",
+               "\"autoChooser\":%s,\"autoChooserError\":%s,\"selectedAutoId\":\"%s\",\"autoRev\":%lu,\"autoUnsaved\":%s}",
                static_cast<unsigned>(s.status),
                static_cast<unsigned>(s.phase),
                opModeName(s.selectedMode),
@@ -992,7 +993,7 @@ namespace probot::driverstation::esp32 {
                __atomic_load_n(&probot::robot::g_estop_latched, __ATOMIC_SEQ_CST) ? "true" : "false",
                autos.inUse ? "true" : "false",
                autos.error ? "true" : "false",
-               autos.selectedId);
+               autos.selectedId, (unsigned long)autos.revision, autos.unsaved ? "true" : "false");
 
       httpd_resp_set_type(req, "application/json");
       httpd_resp_send(req, buf, HTTPD_RESP_USE_STRLEN);

@@ -8,6 +8,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
 
 ## [Unreleased]
 
+### Fixed
+
+- The chooser ignores delayed catalog replies and older state frames, identifies
+  duplicate labels by id, and lets drivers retry failed NVS writes after reload.
+
 ### Added
 
 - Autonomous routine chooser: register up to 8 autonomous routines in the

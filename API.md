@@ -408,3 +408,13 @@ bağlanmalıdır.
 - ESP-IDF + Arduino component: `probot::runtime_setup()` çağırın
 - Host unit testleri (donanımsız, g++ ile):
   `make tests/control_tests && ./tests/control_tests`
+
+### AutoChooser selection revisions
+
+The catalog, state JSON and WebSocket S frame include `autoRev` (unsigned
+32-bit selection revision within one boot) and `autoUnsaved` (the last save
+failed). A successful selectAuto response includes the revision and `saved`.
+Compare revisions with signed modular subtraction and reload the catalog on
+reconnect. A failed save leaves the selection usable until reboot. Repeat
+the same selectAuto request while idle to retry. An unchanged NVS value is
+not written again. Clients must still send the confirmed id with START.

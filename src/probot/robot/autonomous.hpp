@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 #include <probot/core/lock.hpp>
@@ -49,9 +50,11 @@ namespace probot::autonomous {
   // Why START was refused for the selected autonomous routine.
   enum class RunCheck : uint8_t { OK = 0, CATALOG_ERROR, NO_SELECTION, MISMATCH };
 
-  // The three fields the state frames carry, without copying the whole
+  // The fields the state frames carry, without copying the whole
   // catalog onto the caller's stack (the DS push task has a small stack).
   struct SelectionState {
+    uint32_t revision;
+    bool unsaved;
     bool inUse;
     bool error;
     char selectedId[MAX_ID_LENGTH + 1]; // empty when nothing is selected
@@ -64,6 +67,8 @@ namespace probot::autonomous {
   };
 
   struct Snapshot {
+    uint32_t revision;
+    bool unsaved;
     size_t count;
     int selected;
     int active;
@@ -90,6 +95,8 @@ namespace probot::autonomous {
     void beginRegistration() {
       probot::core::MuxGuard guard(_mux);
       _open = true;
+      _revision = 0;
+      _unsaved = false;
       _count = 0;
       _selected = -1;
       _active = -1;
@@ -160,6 +167,8 @@ namespace probot::autonomous {
     SelectionState selectionState() const {
       probot::core::MuxGuard guard(_mux);
       SelectionState result{};
+      result.revision = _revision;
+      result.unsaved = _unsaved;
       result.inUse = _count > 0 || _error != RegistrationError::NONE;
       result.error = _error != RegistrationError::NONE;
       if (_selected >= 0 && static_cast<size_t>(_selected) < _count) {
@@ -171,6 +180,8 @@ namespace probot::autonomous {
     Snapshot snapshot() const {
       probot::core::MuxGuard guard(_mux);
       Snapshot result{};
+      result.revision = _revision;
+      result.unsaved = _unsaved;
       result.count = _count;
       result.selected = _selected;
       result.active = _active;
@@ -188,8 +199,19 @@ namespace probot::autonomous {
       if (_error != RegistrationError::NONE) return false;
       const int index = findLocked(id);
       if (index < 0) return false;
+      if (index != _selected) {
+        ++_revision;
+        _unsaved = false;
+      }
       _selected = index;
       return true;
+    }
+
+    // Called by the single HTTP writer after Preferences I/O, outside the lock.
+    uint32_t recordSave(bool saved) {
+      probot::core::MuxGuard guard(_mux);
+      _unsaved = !saved;
+      return ++_revision;
     }
 
     // Boot-time restore of a persisted selection. An id that is no longer in
@@ -317,6 +339,8 @@ namespace probot::autonomous {
     mutable probot::core::Mux _mux;
     Entry _routines[MAX_ROUTINES]{};
     size_t _count = 0;
+    uint32_t _revision = 0;
+    bool _unsaved = false;
     int _selected = -1;
     int _active = -1;
     int _defaultIndex = -1;
@@ -398,6 +422,10 @@ namespace probot::autonomous {
       if (!appendJsonString(out, capacity, used, snap.errorId)) return false;
       if (!appendText("}")) return false;
     }
+    char revision[48];
+    snprintf(revision, sizeof(revision), ",\"autoRev\":%lu,\"autoUnsaved\":%s",
+             (unsigned long)snap.revision, snap.unsaved ? "true" : "false");
+    if (!appendText(revision)) return false;
     if (!appendText(",\"selected\":") || !appendIdOrNull(snap.selectedId())) return false;
     if (!appendText(",\"active\":") || !appendIdOrNull(snap.activeId())) return false;
     if (!appendText(",\"modes\":[")) return false;
