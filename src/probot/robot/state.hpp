@@ -27,6 +27,9 @@ namespace probot::robot {
     bool     deadlineMiss;
   };
 
+  extern volatile uint32_t g_estop_requested;
+  extern volatile uint32_t g_estop_latched;
+
   class StateService {
   public:
     StateService(){
@@ -39,6 +42,18 @@ namespace probot::robot {
     }
 
     void setStatus(uint32_t now_ms, Status st){ writeField(now_ms, [&](StateSnapshot& w){ w.status = st; }); }
+    // Called with the readiness lock held. Recheck the state under its own
+    // lock so a concurrent timeout/STOP cannot be replaced by this START.
+    bool startIfInitialized(uint32_t now, Phase phase, bool checkDeadline) {
+      core::MuxGuard guard(_mux);
+      const StateSnapshot& s = _buf[_cur];
+      if (s.phase != phase || s.status != Status::INIT ||
+          (checkDeadline && s.deadlineMiss) ||
+          __atomic_load_n(&g_estop_requested, __ATOMIC_SEQ_CST) ||
+          __atomic_load_n(&g_estop_latched, __ATOMIC_SEQ_CST)) return false;
+      writeLocked(now, [](StateSnapshot& w) { w.status = Status::START; });
+      return true;
+    }
     void setPhase(uint32_t now_ms, Phase ph){ writeField(now_ms, [&](StateSnapshot& w){ w.phase = ph; }); }
     void setSelectedMode(uint32_t now_ms, OpMode mode){ writeField(now_ms, [&](StateSnapshot& w){ w.selectedMode = mode; }); }
     void setControl(uint32_t now_ms, Status st, OpMode mode){
@@ -69,6 +84,10 @@ namespace probot::robot {
     template<typename Fn>
     void writeField(uint32_t now_ms, Fn fn){
       probot::core::MuxGuard guard(_mux);
+      writeLocked(now_ms, fn);
+    }
+    template<typename Fn>
+    void writeLocked(uint32_t now_ms, Fn fn) {
       uint32_t cur = _cur;
       uint32_t w   = 1u - cur;
       StateSnapshot s = _buf[cur];

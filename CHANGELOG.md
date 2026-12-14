@@ -8,7 +8,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
 
 ## [Unreleased]
 
-_(boş — 0.4.0 sonrası değişiklikler buraya)_
+### Added
+
+- Optional `preMatchChecks()` hook, per-mode INIT checklist, START validation and Driver Station status panel. See `PreMatchChecks`.
 
 ## [0.4.0] — Probot Studio Uyumu — 2026-07-17
 

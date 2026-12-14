@@ -100,6 +100,9 @@ void autonomousStop() {}           // stop safely every time Auto is left
 | `JoystickTest` | Prints axis/button values to Serial and the telemetry panel. Good first test. |
 | `TankDrive` | Two-motor tank drive (BTS7960/IBT-2 style driver). A template for motor code. |
 | `ServoTest` | Servo control from the joystick: the correct jitter-free way to drive servos. |
+| `PreMatchChecks` | Demonstrates per-mode START checks without actuators. |
+
+Define `void preMatchChecks()` to report up to eight named conditions after each INIT loop. Call `probot::checks::set("IMU", imuReady, "Calibrating")` every pass. A false value, `State::Pending`, `State::Blocked` or an invalid report prevents START. `State::Warning` is advisory. Read cached results without waiting. See [API](API.md) for limits. Without the hook, no checklist requests are made.
 
 ## Configuration macros
 

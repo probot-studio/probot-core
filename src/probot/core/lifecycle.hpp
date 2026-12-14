@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <probot/robot/state.hpp>
+#include <probot/robot/checks.hpp>
 
 // A single initLoop/loop iteration that has not returned within this many ms
 // is treated as STALLED: inputs are zeroed and the robot is held safe
@@ -133,7 +134,9 @@ namespace probot::core {
       uint32_t hookStartedAt = timeNow(now, clockNow);
       if (cur_.stage == Stage::INIT) {
         primeHeartbeat(hookStartedAt, hb);
+        const uint32_t session = ::preMatchChecks ? checks::detail::session() : 0;
         callInitLoop(h, cur_.mode);
+        if (::preMatchChecks) checks::detail::evaluate(session, cur_.mode, ::preMatchChecks);
       } else if (cur_.stage == Stage::RUN) {
         primeHeartbeat(hookStartedAt, hb);
         callLoop(h, cur_.mode);
@@ -212,6 +215,7 @@ namespace probot::core {
         if (cur_.stage != Stage::STOPPED && cur_.stage != Stage::TRANSITION) return;
         primeOneShotHeartbeat(timeNow(now, clockNow), hb);
         cur_ = requested;
+        if (::preMatchChecks) checks::detail::invalidate();
         publish(rs, now);
         callInit(h, cur_.mode);
         return;
