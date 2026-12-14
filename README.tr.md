@@ -62,7 +62,8 @@ void autonomousStop() {}           // Auto'dan her çıkışta güvenli durdur
 | `JoystickTest` | Eksen/buton değerlerini Serial'e ve telemetri paneline basar. İlk deneme için. |
 | `TankDrive` | Çift motor tank sürüşü (BTS7960/IBT-2 tarzı sürücü). Motor kodunun şablonu. |
 | `ServoTest` | Joystick ile servo kontrolü — titreşimsiz servo kullanımının doğru yolu. |
-| `AutonomousChooser` | Tek firmware'de birden fazla otonom rutin; START'tan önce Driver Station'dan biri seçilir. Rehber: `docs/guides/autochooser-tr.md`. |
+| `AutonomousChooser` | Tek firmware'de birden fazla otonom rutin; START'tan önce Driver Station'dan biri seçilir. Rehber: `docs/guides/autochooser-tr.md`. Kayıt başarısız olursa tekrar deneyebilirsiniz. Aynı adlar kimlikle gösterilir. |
+| `AutoContext` | Her rutin tek fonksiyondan oluşur. İlk turu ve geçen süreyi okuyup koşuyu bitirebilirsiniz. |
 
 ## Ayar makroları
 

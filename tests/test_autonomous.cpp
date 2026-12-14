@@ -51,6 +51,21 @@ namespace {
   }
 }
 
+TEST_CASE(autonomous_save_failure_retry_and_reset_are_visible_to_clients){
+  auto& r = leftRightCatalog();
+  EXPECT_TRUE(r.select("right"));
+  const auto failed = r.recordSave(false);
+  EXPECT_TRUE(r.selectionState().unsaved && r.selectionState().revision == failed);
+  EXPECT_TRUE(contains(modesJson(), "\"autoUnsaved\":true"));
+  EXPECT_TRUE(r.select("right"));
+  EXPECT_TRUE(r.recordSave(true) > failed);
+  EXPECT_TRUE(!r.snapshot().unsaved);
+  EXPECT_TRUE(contains(modesJson(), "\"autoUnsaved\":false"));
+  r.recordSave(false);
+  leftRightCatalog();
+  EXPECT_TRUE(!r.selectionState().unsaved && r.snapshot().revision == 0);
+}
+
 TEST_CASE(autonomous_registry_register_select_and_dispatch){
   auto& registry = leftRightCatalog();
   auto snap = registry.snapshot();
@@ -409,4 +424,90 @@ TEST_CASE(autonomous_selection_state_matches_the_snapshot){
   registry.finishRegistration();
   st = registry.selectionState();
   EXPECT_TRUE(st.inUse && st.error && st.selectedId[0] == '\0');
+}
+
+namespace {
+  uint32_t contextNow;
+  uint32_t contextElapsed;
+  int contextCalls;
+  bool contextFirst;
+  probot::robot::StateService* contextState;
+  void scoreRoutine(probot::AutoContext& run) {
+    ++contextCalls;
+    contextFirst = run.firstLoop();
+    contextElapsed = run.elapsedMs();
+    if (run.elapsedMs() >= 20) {
+      run.finish();
+      run.finish();  // Repeated completion is idempotent.
+    }
+  }
+  void contextLoop() { pa::runLoopHook(legacyLoop, *contextState, contextNow); }
+}
+
+TEST_CASE(autonomous_context_finishes_once_and_restarts_across_clock_wrap) {
+  using probot::core::OpMode;
+  using probot::core::Stage;
+  auto& r = pa::registry();
+  r.beginRegistration();
+  EXPECT_TRUE(probot::AutoChooser::add("score", "Score first", scoreRoutine, true));
+  EXPECT_TRUE(probot::AutoChooser::add("Park", scoreRoutine));
+  EXPECT_TRUE(pa::addRoutine("legacy", leftStart, leftLoop));
+  r.finishRegistration();
+  EXPECT_TRUE(!probot::AutoChooser::add("late", scoreRoutine));
+  EXPECT_TRUE(strcmp(probot::AutoChooser::selectedId(), "score") == 0);
+  EXPECT_TRUE(probot::AutoChooser::activeId() == nullptr);
+  probot::robot::StateService rs;
+  contextState = &rs;
+  probot::core::PhaseMachine machine;
+  probot::core::Supervisor sup;
+  auto hooks = glueHooks();
+  hooks.autonomousLoop = contextLoop;
+  resetCounters();
+  sketch_auto_stop = contextCalls = 0;
+  for (uint32_t started : {UINT32_MAX - 9u, 1000u}) {
+    rs.setControl(started - 1, Status::INIT, OpMode::AUTO);
+    machine.step(hooks, sup.update(rs, started - 1, false), rs, started - 1);
+    EXPECT_TRUE(r.beginRun("score") == pa::RunCheck::OK);
+    rs.setStatus(started, Status::START);
+    contextNow = started;
+    machine.step(hooks, sup.update(rs, started, false), rs, started);
+    EXPECT_TRUE(contextFirst && contextElapsed == 0);
+    EXPECT_TRUE(strcmp(probot::AutoChooser::activeId(), "score") == 0);
+    EXPECT_TRUE(rs.status() == Status::START);
+    contextNow = started + 20;
+    machine.step(hooks, sup.update(rs, contextNow, false), rs, contextNow);
+    EXPECT_TRUE(!contextFirst && contextElapsed == 20);
+    EXPECT_TRUE(rs.status() == Status::STOP);
+    const int before = contextCalls;
+    machine.step(hooks, {OpMode::AUTO, Stage::RUN}, rs, contextNow + 1);
+    EXPECT_TRUE(contextCalls == before);
+    machine.step(hooks, sup.update(rs, contextNow + 2, false), rs, contextNow + 2);
+    machine.step(hooks, sup.update(rs, contextNow + 3, false), rs, contextNow + 3);
+    EXPECT_TRUE(probot::AutoChooser::activeId() == nullptr);
+    EXPECT_TRUE(rs.phase() == Phase::STOPPED);
+  }
+  EXPECT_TRUE(contextCalls == 4 && sketch_auto_stop == 2);
+  EXPECT_TRUE(legacy_start == 0 && legacy_loop == 0);
+  EXPECT_TRUE(r.select("legacy") && r.beginRun("legacy") == pa::RunCheck::OK);
+  glueStart();
+  contextLoop();
+  EXPECT_TRUE(left_start == 1 && left_loop == 1);
+  r.endRun();
+  contextState = nullptr;
+}
+
+TEST_CASE(autonomous_context_registration_shares_the_catalog_checks) {
+  auto& r = pa::registry();
+  r.beginRegistration();
+  EXPECT_TRUE(!probot::AutoChooser::add("bad", nullptr));
+  r.finishRegistration();
+  EXPECT_TRUE(r.snapshot().error == pa::RegistrationError::MISSING_CALLBACK);
+  EXPECT_TRUE(probot::AutoChooser::selectedId() == nullptr);
+  r.beginRegistration();
+  EXPECT_TRUE(pa::addRoutine("same", leftStart, leftLoop));
+  EXPECT_TRUE(!probot::AutoChooser::add("same", scoreRoutine));
+  r.finishRegistration();
+  EXPECT_TRUE(r.snapshot().error == pa::RegistrationError::DUPLICATE_ID);
+  r.beginRegistration();
+  r.finishRegistration();
 }

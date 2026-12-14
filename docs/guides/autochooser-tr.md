@@ -70,6 +70,11 @@ Boşluklu veya Türkçe bir ad göstermek istiyorsanız uzun formu kullanın: `a
 
 Seçim robotun kalıcı belleğine (NVS) yazılır: reset, brownout veya güç kesintisinden sonra robot son seçimle açılır. Yüklenen yeni sketch'te o id artık yoksa varsayılan rutine dönülür (varsayılan yoksa seçim boş kalır).
 
+Kayıt başarısız olursa seçiminiz bu açılışta kullanılabilir. Kartta uyarı
+görürsünüz. Robot dururken veya START öncesinde **Tekrar kaydet** düğmesine
+basın. Uyarı kalkmadan robotu yeniden başlatırsanız önceki seçim yüklenebilir.
+Aynı adı taşıyan rutinler kimlikleriyle birlikte gösterilir.
+
 Seçim şu durumlarda yapılabilir: robot dururken, mod geçişinde veya INIT sonrasında Start'a basılmadan önce. Koşu sırasında veya Start kabul edildikten sonra robot seçimi `PB-E409` ile reddeder.
 
 ## 5. Kayıt hataları
@@ -97,3 +102,32 @@ Kaydı düzeltip sketch'i yeniden yükleyin. Teleop hatalı katalogdan etkilenme
 
 - Örnek sketch: [`examples/AutonomousChooser/AutonomousChooser.ino`](../../examples/AutonomousChooser/AutonomousChooser.ino)
 - API referansı: [`API.md`](../../API.md), "Otonom rutin seçici" bölümü
+
+## 8. Tek fonksiyonla rutin yazmak
+
+Her rutin için ayrı başlangıç ve döngü fonksiyonu yazmak yerine aynı katalogda
+`add` kullanabilirsiniz. [Tam örneği açın](../../examples/AutoContext/AutoContext.ino).
+
+```cpp
+void park(probot::AutoContext& run) {
+  if (run.firstLoop()) probot::println("Park başladı");
+  if (run.elapsedMs() >= 1000) {
+    run.finish();
+    return;
+  }
+}
+
+void autonomousConfigure() {
+  probot::AutoChooser::add("park", "Park et", park, true);
+}
+```
+
+`firstLoop()` her yeni START sonrasında bir kez doğru olur. `elapsedMs()` RUN
+başladığından beri geçen süreyi milisaniye olarak verir. `finish()` döngüden
+döndüğünüzde STOP ister. O koşu için rutin yeniden çağrılmaz. Motorları ortak
+`autonomousStop()` içinde her zaman durdurun. Anında durmaları gerekiyorsa
+`finish()` öncesinde de durdurun. `run` referansını saklamayın.
+
+`probot::AutoChooser::selectedId()` seçilen kimliği verir. `activeId()`
+START ile sabitlenen ve normal STOP işlemi tamamlanınca temizlenen kimliği verir.
+İki fonksiyon da kimlik yoksa `nullptr` döndürür.

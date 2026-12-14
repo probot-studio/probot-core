@@ -8,6 +8,11 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
 
 ## [Unreleased]
 
+### Fixed
+
+- The chooser ignores delayed catalog replies and older state frames, identifies
+  duplicate labels by id, and lets drivers retry failed NVS writes after reload.
+
 ### Added
 
 - Autonomous routine chooser: register up to 8 autonomous routines in the
@@ -27,6 +32,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/), sürümler
   and routine id are logged and shown in the Driver Station and
   `/getAutoModes`; autonomous START is refused, teleop is unaffected.
 - `examples/AutonomousChooser` and `docs/guides/autochooser-tr.md`.
+- AutoChooser accepts a single callback per routine via `probot::AutoChooser::add`.
+  `AutoContext` reports the first pass and elapsed milliseconds and can request a
+  cooperative stop. The original start/loop API remains available.
 
 ## [0.4.0] — Probot Studio Uyumu — 2026-07-17
 

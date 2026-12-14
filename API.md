@@ -106,6 +106,19 @@ void autonomousConfigure() {
 |---|---|
 | `bool addRoutine(id, label, start, loop, isDefault=false)` | Rutin ekler; geçersizse `false` döner ve katalog hatalı sayılır |
 | `bool addRoutine(name, start, loop, isDefault=false)` | Kısa form: `name` hem id hem görünen ad, **id kurallarına uymalı** |
+| `bool add(id, label, callback, isDefault=false)` | Tek fonksiyonlu kayıt. İmza `void callback(probot::AutoContext& run)`. |
+| `bool add(name, callback, isDefault=false)` | Kısa biçimde aynı ad kimlik ve etiket olur. |
+| `const char* selectedId()` / `activeId()` | Seçilen veya START ile sabitlenen kimlik. Yoksa `nullptr`. Kimlik metni kayıt kapandıktan sonra yeniden başlatmaya kadar geçerlidir. |
+
+`probot::AutoChooser` ve `probot::autonomous` aynı ad alanıdır. İki kayıt
+biçimi aynı katalog ve doğrulama kurallarını kullanır. Tek fonksiyon her RUN
+turunda çağrılır. `run.firstLoop()` her koşunun ilk turunda doğrudur.
+`run.elapsedMs()` RUN başından bu turun başına kadar geçen milisaniyeyi
+verir. `run.finish()` çağrısından sonra fonksiyondan dönün. Core yeni tur
+çağırmaz ve normal STOP ister. Aynı koşunun `autonomousStop()` fonksiyonu
+normal geçişte bir kez çalışır. TeleOp otomatik başlamaz. Çıkışları hemen
+durdurmak gerekiyorsa `finish()` öncesinde de durdurun. Bağlam yalnız
+çağrı süresince geçerlidir. Örnek `examples/AutoContext` klasöründedir.
 
 Kayıt yalnız `autonomousConfigure()` içinde yapılır; başka bir yerden (ör.
 `autonomousInit()` içinden) çağrılan `addRoutine` `false` döner ve kataloğa
@@ -408,3 +421,13 @@ bağlanmalıdır.
 - ESP-IDF + Arduino component: `probot::runtime_setup()` çağırın
 - Host unit testleri (donanımsız, g++ ile):
   `make tests/control_tests && ./tests/control_tests`
+
+### AutoChooser selection revisions
+
+The catalog, state JSON and WebSocket S frame include `autoRev` (unsigned
+32-bit selection revision within one boot) and `autoUnsaved` (the last save
+failed). A successful selectAuto response includes the revision and `saved`.
+Compare revisions with signed modular subtraction and reload the catalog on
+reconnect. A failed save leaves the selection usable until reboot. Repeat
+the same selectAuto request while idle to retry. An unchanged NVS value is
+not written again. Clients must still send the confirmed id with START.
