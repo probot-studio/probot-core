@@ -101,6 +101,7 @@ void autonomousStop() {}           // stop safely every time Auto is left
 | `TankDrive` | Two-motor tank drive (BTS7960/IBT-2 style driver). A template for motor code. |
 | `ServoTest` | Servo control from the joystick: the correct jitter-free way to drive servos. |
 | `AutonomousChooser` | Several autonomous routines in one firmware; pick one from the Driver Station before START. Guide: `docs/guides/autochooser-tr.md`. A failed save shows a retry button. Duplicate labels include the routine id. |
+| `AutoContext` | One callback per routine with first-loop detection, elapsed milliseconds and a cooperative finish. |
 
 ## Configuration macros
 

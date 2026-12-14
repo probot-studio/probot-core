@@ -30,6 +30,13 @@ Rules that generated code MUST follow:
   invalid registration rejects the whole catalog (PB-E309). Register only
   inside autonomousConfigure(); addRoutine called anywhere else returns
   false and changes nothing.
+- Single-callback alternative in autonomousConfigure(): register
+  `probot::AutoChooser::add("id", "Label", routine, true)` or
+  `probot::AutoChooser::add("Name", routine)` with
+  `void routine(probot::AutoContext& run)`. Use run.firstLoop() for setup and
+  run.elapsedMs() for time since RUN. Call run.finish() and return to request
+  STOP. Always stop physical outputs in autonomousStop(). The four required
+  loop/stop hooks still apply. Do not store the context beyond the callback.
 - Define `PROBOT_WIFI_AP_SSID`, `PROBOT_WIFI_AP_PASSWORD` (min 8 chars)
   and `PROBOT_WIFI_AP_CHANNEL` (1-13) BEFORE `#include <probot.h>`. For
   a fleet, give each robot a distinct fixed channel by hand. Boot-time

@@ -100,7 +100,7 @@ namespace probot {
       probot::autonomous::runStartHook(::autonomousStart ? &::autonomousStart : &emptyHook);
     }
     inline void autonomousLoopHook(){
-      probot::autonomous::runLoopHook(&::autonomousLoop);
+      probot::autonomous::runLoopHook(&::autonomousLoop, robot::state(), millis());
     }
     inline void autonomousStopHook(){
       probot::autonomous::runStopHook(&::autonomousStop);
