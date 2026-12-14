@@ -32,7 +32,7 @@ namespace {
     ck::detail::evaluate(ck::detail::session(), OpMode::AUTO, hook);
   }
 }
-void preMatchChecks() { if (reporter) reporter(); }
+void reportChecksForTest() { if (reporter) reporter(); }
 
 TEST_CASE(checks_first_result_blocks_start_then_follow_mode_and_stop) {
   core::PhaseMachine machine;
