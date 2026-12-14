@@ -103,7 +103,7 @@ Kaydı düzeltip sketch'i yeniden yükleyin. Teleop hatalı katalogdan etkilenme
 - Örnek sketch: [`examples/AutonomousChooser/AutonomousChooser.ino`](../../examples/AutonomousChooser/AutonomousChooser.ino)
 - API referansı: [`API.md`](../../API.md), "Otonom rutin seçici" bölümü
 
-## 7. Tek fonksiyonla rutin yazmak
+## 8. Tek fonksiyonla rutin yazmak
 
 Her rutin için ayrı başlangıç ve döngü fonksiyonu yazmak yerine aynı katalogda
 `add` kullanabilirsiniz. [Tam örneği açın](../../examples/AutoContext/AutoContext.ino).
